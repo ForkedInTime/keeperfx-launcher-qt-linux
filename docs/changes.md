@@ -31,7 +31,7 @@ into a conflict. A cherry-pick that touches one of the removed files conflicts o
 
 ## Features added on top
 
-The fork has grown well past the porting patches: 157 commits on top of the team's `master`, 138 of them this
+The fork has grown well past the porting patches: 160 commits on top of the team's `master`, 141 of them this
 fork's and 19 the team's own work taken early by cherry-pick, authors kept (count them with
 `git log --oneline --no-merges upstream/master..master`, `upstream` being dkfans/keeperfx-launcher-qt).
 Everything below is ours, not upstream's:
@@ -147,6 +147,9 @@ Everything below is ours, not upstream's:
   repository), not the KeeperFX team's. A `keeperfx.cfg` that still names theirs, or anything under
   keeperfx.workers.dev or keeperfx.net, shows ours on the Multiplayer tab, so Save writes ours. The engine
   makes the same swap when it reads the file. *Set to default server* gives ours.
+- **Says which launcher it is** (`apiclient.cpp`) — every request it makes names this edition's launcher as
+  its User-Agent, so the servers can tell it from the team's; three of them (Workshop pictures and the two
+  release lookups) still sent the team's name.
 
 ## Kept in step with upstream
 
@@ -166,7 +169,10 @@ without running it.
 From their November work: Mozilla's certificate bundle of 2026-11-05, which the launcher checks its secure
 connections against. Left out: their #69, which sends a crashed game's replay, a crash dump and the exit code
 to their server; here the replay and the exit code go into the crash report's zip on the player's computer,
-and the save titles it also reads come from our own reader (both above).
+and the save titles it also reads come from our own reader (both above). From their late-November work: their
+updated contributor list. Left out: a reworded crash-dump checkbox this edition's dialog does not have, their
+translation template (ours holds this edition's strings too and is merged per string), a version bump (this
+edition numbers its own launcher), and Windows installer and Docker changes.
 From their October work: the **Replays** window (Play ▾ → *Replays…*) in place of *Run packetfile*,
 which looked for `*.pck` files in the game folder and so found none of the `.fxpkt` replays the engine
 saves under `replays/` — here the list comes from our own tested `replayfiles.h`, also holds the `.pck`

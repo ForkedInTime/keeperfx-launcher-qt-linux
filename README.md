@@ -43,7 +43,7 @@ everything in it, or the Arch package or Flatpak
   issue tracker as a zip you attach, with a save and the crashed game's replay if you want them (the launcher
   sends nothing anywhere), a single-instance lock and UI scaling.
 
-157 commits on top of the team's `master`, 138 of them this fork's.
+160 commits on top of the team's `master`, 141 of them this fork's.
 **[Everything this fork changes »](docs/changes.md)**
 
 ## 🛠️ Build from source
