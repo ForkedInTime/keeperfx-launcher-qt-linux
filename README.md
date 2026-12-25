@@ -36,14 +36,15 @@ everything in it, or the Arch package or Flatpak
 - 🧩 **Mod Manager and add-on installer** — mods, campaigns, map packs and single maps from a
   `.7z`/`.zip`/`.rar`, each put where it belongs; no archive can write outside its folder.
 - 🔄 **Updates on two channels** — stable or alpha, a small patch when one fits, and the engine it
-  replaces kept so older saves stay playable.
+  replaces kept so older saves stay playable. The AUR copy is told about its update too, and the launcher
+  runs `yay -Syu` for it in a terminal.
 - 🌐 **Our own online lobby** — the Multiplayer tab points at KeeperFX: Tux Edition's lobby server, and a
   config that still names the KeeperFX team's is moved over by itself.
 - 🧰 **And** a log viewer, the Unearth map editor, music recovery, crash reports that come to our own
   issue tracker as a zip you attach, with a save and the crashed game's replay if you want them (the launcher
   sends nothing anywhere), a single-instance lock and UI scaling.
 
-160 commits on top of the team's `master`, 141 of them this fork's.
+162 commits on top of the team's `master`, 143 of them this fork's.
 **[Everything this fork changes »](docs/changes.md)**
 
 ## 🛠️ Build from source
