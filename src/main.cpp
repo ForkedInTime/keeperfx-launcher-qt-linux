@@ -115,6 +115,11 @@ static void applySavedUiScale()
         const double scale = value.toDouble(&ok);
         if (ok && scale > 1.0 && scale <= 3.0) {
             qputenv("QT_SCALE_FACTOR", value.toLatin1());
+            // Marks the variable as the launcher's own, so the programs it starts do
+            // not inherit it (Helper::cleanedEnvironment): a terminal would be scaled
+            // with it, and a restarted launcher would take it for an explicit override
+            // and stop reading its own setting.
+            qputenv("KFX_LAUNCHER_SET_QT_SCALE_FACTOR", "1");
         }
         break;
     }

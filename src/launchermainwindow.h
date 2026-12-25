@@ -4,6 +4,7 @@
 #include "kfxversion.h"
 
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMainWindow>
@@ -26,6 +27,7 @@ signals:
     void kfxNetRetrieval(QJsonDocument workshopItems, QJsonDocument latestNew);
     void kfxNetImagesLoaded(QList<QJsonObject> workshopItemList, QList<QJsonObject> newsArticleList, QMap<QString, QPixmap> pixmapMap);
     void showUpdateIcon(bool show);
+    void packagedUpdateFound(QString installedVersion, QString latestVersion, bool askedFor);
 
 public:
     LauncherMainWindow(QWidget *parent = nullptr);
@@ -48,6 +50,7 @@ private slots:
     void on_browseWorkshopButton_clicked();
 
     void onUpdateFound(KfxVersion::VersionInfo versionInfo);
+    void onPackagedUpdateFound(QString installedVersion, QString latestVersion, bool askedFor);
     void onShowUpdateIcon(bool show);
 
     void onFilesToRemoveFound(QStringList filesToRemove);
@@ -99,7 +102,21 @@ private:
     void checkForFileRemoval();
 
     void forceKfxUpdateCheck();
-    void checkForKfxUpdate(bool ignoreInterval = false, bool showMessageBox = false);
+    void checkForKfxUpdate(bool ignoreInterval = false, bool showMessageBox = false, bool playerAsked = false);
+
+    // A package-managed install (the AUR package): see packagedupdate.h.
+    bool checkForPackagedUpdate(bool showMessageBox, bool playerAsked, const QString &declinedVersion);
+    void offerPackagedUpdate(const QString &installedVersion, const QString &latestVersion, bool askedFor);
+    void watchPackagedUpgrade(const QString &targetVersion);
+    void onPackagedUpgradeTick();
+    void offerPackagedRestart(const QString &installedVersion);
+    static QString packagedHowToUpdateText();
+    QTimer *packagedUpgradeTimer = nullptr;
+    QElapsedTimer packagedUpgradeClock;
+    QString packagedUpgradeTarget;
+    QString packagedRestartPending;
+    bool packagedOfferOpen = false;
+    bool packagedTickInFlight = false;
 
     void verifyBinaryCertificates();
 

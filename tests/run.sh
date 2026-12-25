@@ -101,6 +101,14 @@ g++ -std=c++17 -fPIC -Wall -Wextra -I"$ROOT_DIR/src" -I"$ROOT_DIR/bin" \
 	$(pkg-config --libs Qt6Widgets)
 QT_QPA_PLATFORM=offscreen "$ROOT_DIR/bin/test_aboutlayout"
 
+# The package-managed (AUR) update: reading the versions, the terminal, and the two
+# shell scripts run for real (pure, QtCore only).
+g++ -std=c++17 -fPIC -Wall -Wextra -I"$ROOT_DIR/src" \
+	$(pkg-config --cflags Qt6Core) \
+	-o "$ROOT_DIR/bin/test_packagedupdate" "$ROOT_DIR/tests/test_packagedupdate.cpp" \
+	$(pkg-config --libs Qt6Core)
+"$ROOT_DIR/bin/test_packagedupdate"
+
 # The real Settings window in every language: nothing cut off (needs a CMake build folder, as it is
 # built from the whole launcher). LAUNCHER_BUILD_DIR=build tests/run.sh
 if [ -n "$LAUNCHER_BUILD_DIR" ]; then
