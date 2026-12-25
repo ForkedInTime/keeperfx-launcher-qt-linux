@@ -106,6 +106,44 @@ int main(int argc, char **argv)
 	expect(!install_record_covered("levels/KeeperTD22/map00001.dat", paths), "a sibling with a longer name is not");
 	expect(!install_record_covered("levels/standard/map27194.dat", paths), "a map added to the Standard pack is not");
 
+	{
+		// stockListVersion survives a save and a load, and a merge keeps it only if both had the same.
+		QTemporaryDir t;
+		InstallRecord a;
+		a.id = "1";
+		a.name = "A";
+		a.files = {"levels/standard/map00010.dat"};
+		a.stockListVersion = 1;
+		save_install_record(t.path(), a);
+		QVector<InstallRecord> got = load_install_records(t.path());
+		expect(got.size() == 1 && got[0].stockListVersion == 1, "stockListVersion is saved and loaded");
+		InstallRecord old;
+		old.id = "2";
+		old.name = "B";
+		old.files = {"levels/standard/map00020.dat"};
+		save_install_record(t.path(), old);
+		got = load_install_records(t.path());
+		expect(got.size() == 2 && got[1].stockListVersion == 0, "a record without it loads as 0");
+		InstallRecord again = old;
+		again.stockListVersion = 1;
+		again.files = {"levels/standard/map00021.dat"};
+		save_install_record(t.path(), again);
+		got = load_install_records(t.path());
+		expect(got.size() == 2 && got[1].stockListVersion == 0 && got[1].files.size() == 2,
+			"merged into a record without it, the record stays without it");
+		InstallRecord a2 = a;
+		a2.files = {"levels/standard/map00011.dat"};
+		save_install_record(t.path(), a2);
+		got = load_install_records(t.path());
+		expect(got[0].stockListVersion == 1 && got[0].files.size() == 2, "merged with the same, it keeps it");
+		InstallRecord a3 = a;
+		a3.stockListVersion = 2;
+		a3.files = {"levels/standard/map00012.dat"};
+		save_install_record(t.path(), a3);
+		got = load_install_records(t.path());
+		expect(got[0].stockListVersion == 0, "merged with another version, it drops to 0");
+	}
+
 	if (g_failures > 0) {
 		std::printf("\n%d install record test(s) FAILED.\n", g_failures);
 		return 1;
