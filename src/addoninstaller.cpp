@@ -2,6 +2,7 @@
 
 #include "addonshape.h"
 #include "copytree.h"
+#include "installedscan.h" // in_stock_campaign_tree
 #include "archiver.h"
 
 #include <QCoreApplication>
@@ -132,6 +133,20 @@ AddonInstaller::Result AddonInstaller::installExtractedDir(const QString &tmpPat
             }
         }
     };
+    // And files it kept because an identical copy was already there, which an earlier
+    // install of the same add-on may have left (CopyTreeOutcome::keptSame) -- but not
+    // inside a campaign the game ships: there an identical file is the game's own, and
+    // a Workshop copy of that campaign would record hundreds of them as its own.
+    const auto recordKept = [&r, &gameRoot](const QStringList &paths) {
+        for (const QString &p : paths) {
+            if (p.startsWith(gameRoot + "/")) {
+                const QString rel = p.mid(gameRoot.size() + 1);
+                if (!in_stock_campaign_tree(rel)) {
+                    r.createdFiles << rel;
+                }
+            }
+        }
+    };
     // Optimistic because extraction has already succeeded by the time we get here --
     // but EVERY failure path below must clear it. They used to set r.error and return
     // with ok still true, so the caller's "if (!result.ok)" never fired, the reason was
@@ -156,7 +171,8 @@ AddonInstaller::Result AddonInstaller::installExtractedDir(const QString &tmpPat
         }
         handledAsContainer = true;
         r.foundContent = true;
-        const QString src = tmpPath + "/" + dirName;
+        // container_content_dir: campgns/campgns/... is merged as campgns/...
+        const QString src = container_content_dir(tmpPath + "/" + dirName, kind);
         const QString dst = gameRoot + "/" + kind; // canonical lowercase install folder
 
         // Summarise what's being added (before the merge)
@@ -180,7 +196,7 @@ AddonInstaller::Result AddonInstaller::installExtractedDir(const QString &tmpPat
         // No-clobber merge: keep existing files (stock campaigns/maps, other add-ons)
         const CopyTreeOutcome merge = copy_tree_no_clobber(src, dst);
         recordCreated(merge.created);
-        recordCreated(merge.keptSame);
+        recordKept(merge.keptSame);
         if (!merge.ok) {
             // Nothing was written, or only part of it was. Saying so beats the old
             // behaviour, which counted skipped files, ignored failed ones, and
@@ -233,7 +249,7 @@ AddonInstaller::Result AddonInstaller::installExtractedDir(const QString &tmpPat
             for (const QString &rel : loose_campaign_entries(tmpPath, base)) {
                 const CopyTreeOutcome m = copy_tree_no_clobber(tmpPath + "/" + rel, dst + "/" + rel);
                 recordCreated(m.created);
-                recordCreated(m.keptSame);
+                recordKept(m.keptSame);
                 if (!m.ok) {
                     r.error = QObject::tr("Could not write into “%1”.\n\n"
                                           "The folder may be read-only — on a package-managed "
@@ -275,7 +291,7 @@ AddonInstaller::Result AddonInstaller::installExtractedDir(const QString &tmpPat
                 if (QFileInfo::exists(d)) {
                     kept++;
                     if (!QFileInfo(d).isSymLink() && copytree_same_content(mapDir + "/" + f, d)) {
-                        recordCreated({d}); // an earlier install's copy: see CopyTreeOutcome::keptSame
+                        recordKept({d}); // an earlier install's copy: see CopyTreeOutcome::keptSame
                     }
                     continue;
                 }

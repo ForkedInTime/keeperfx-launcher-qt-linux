@@ -12,6 +12,8 @@
 #include <QFile>
 #include <QTextStream>
 
+#include "copytree.h" // copytree_is_junk_entry
+
 // A KeeperFX campaign is "<name>.cfg" beside a "<name>/" directory, optionally with
 // "<name>_*" siblings holding language and land-view data -- keeporig.cfg,
 // keeporig/, keeporig_eng/, keeporig_lnd/ and so on. Workshop campaigns ship
@@ -62,6 +64,59 @@ inline bool looks_like_mod(const QString &dir)
         }
     }
     return false;
+}
+
+// The folder whose contents belong in the game's <kind> folder, for an archive whose
+// root has a container folder such as campgns/.
+//
+// Some archives wrap that folder in another of the same name: The Necromancer
+// (workshop item 691) ships campgns/campgns/necro.cfg. Merged as it stands, that
+// lands in <game>/campgns/campgns/, where the game never looks, and the install
+// reported success with no campaign listed. So step down while a folder holds no
+// files and nothing but one folder of the same name, which no real campaign or map
+// pack is. Anything else in the folder means it is not a bare wrapper, and it is
+// used as it is. Archive junk (.DS_Store, __MACOSX and the like, which the copy
+// skips anyway) does not count. A mod can be called "mods", though: mods/mods/
+// that is itself a mod (mods/mods/mod.cfg) is that mod, not a wrapper.
+// Archive litter that says nothing about an archive's shape: what the copy skips
+// (copytree_is_junk_entry), macOS's "._name" AppleDouble files and Windows' desktop.ini.
+inline bool addon_shape_ignores(const QString &name)
+{
+	return copytree_is_junk_entry(name) || name.startsWith(QStringLiteral("._"))
+	    || name.compare(QStringLiteral("desktop.ini"), Qt::CaseInsensitive) == 0;
+}
+
+inline QString container_content_dir(const QString &dir, const QString &kind)
+{
+	QString cur = dir;
+	for (int depth = 0; depth < 8; ++depth) {
+		const QDir d(cur);
+		bool hasFile = false;
+		for (const QString &f : d.entryList(QDir::Files | QDir::Hidden | QDir::System)) {
+			if (!addon_shape_ignores(f)) {
+				hasFile = true;
+				break;
+			}
+		}
+		if (hasFile) {
+			break;
+		}
+		QStringList subs;
+		for (const QString &s : d.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
+			if (!addon_shape_ignores(s)) {
+				subs << s;
+			}
+		}
+		if (subs.size() != 1 || subs.first().compare(kind, Qt::CaseInsensitive) != 0) {
+			break;
+		}
+		const QString inner = cur + "/" + subs.first();
+		if (kind.compare(QStringLiteral("mods"), Qt::CaseInsensitive) == 0 && looks_like_mod(inner)) {
+			break;
+		}
+		cur = inner;
+	}
+	return cur;
 }
 
 inline QString find_standalone_map_dir(const QString &root)

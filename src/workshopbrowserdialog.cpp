@@ -1,6 +1,7 @@
 #include "workshopbrowserdialog.h"
 #include "addoninstaller.h"
 #include "installrecord.h"
+#include "installedscan.h"
 #include "apiclient.h"
 #include "logviewerdialog.h"
 #include "downloader.h"
@@ -55,14 +56,6 @@ const QVector<QPair<QString, int>> kCategories = {
     {QObject::tr("Other"), 100},
 };
 
-// Campaigns and map packs that ship WITH KeeperFX 1.4.x (stock). Removing these
-// is allowed but clearly labelled + reversible; they must never be treated as
-// user content that can be silently deleted. Basenames of the .cfg files.
-const QStringList kStockCampaigns = {
-    "ami2019", "ancntkpr", "anthrdunj", "burdnimp", "dzjr06lv", "jdkmaps8", "keeporig",
-    "lqizgood", "origplus", "postanck", "pstunded", "revlord", "tempkpr", "twinkprs", "undedkpr"};
-const QStringList kStockLevelCfgs = {
-    "classic", "deepdngn", "legacy", "lostlvls", "standard", "personal"};
 
 QString categoryLabel(int code)
 {
@@ -105,143 +98,6 @@ QString thumbnailUrl(const QJsonObject &item)
         .arg(filename);
 }
 
-// Read "KEY = value" from a KeeperFX .cfg/.lof (case-insensitive key, ';'/'#' comments).
-QString cfgValue(const QString &path, const QString &key)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return QString();
-    }
-    QTextStream in(&file);
-    while (!in.atEnd()) {
-        const QString line = in.readLine().trimmed();
-        if (line.isEmpty() || line.startsWith(';') || line.startsWith('#')) {
-            continue;
-        }
-        const int eq = line.indexOf('=');
-        if (eq <= 0) {
-            continue;
-        }
-        if (line.left(eq).trimmed().compare(key, Qt::CaseInsensitive) == 0) {
-            return line.mid(eq + 1).trimmed();
-        }
-    }
-    return QString();
-}
-
-QVector<InstalledEntry> scanInstalled(const QString &gameRoot)
-{
-    QVector<InstalledEntry> out;
-
-    // Campaigns: campgns/*.cfg (+ a same-named level folder if present)
-    const QStringList campCfgs = QDir(gameRoot + "/campgns").entryList(QStringList{"*.cfg"}, QDir::Files);
-    for (const QString &cfg : campCfgs) {
-        const QString base = QFileInfo(cfg).completeBaseName();
-        InstalledEntry e;
-        e.kind = "Campaign";
-        e.stock = kStockCampaigns.contains(base, Qt::CaseInsensitive);
-        e.name = cfgValue(gameRoot + "/campgns/" + cfg, "NAME");
-        if (e.name.isEmpty()) {
-            e.name = base;
-        }
-        e.relPaths << "campgns/" + cfg;
-        if (QFileInfo(gameRoot + "/campgns/" + base).isDir()) {
-            e.relPaths << "campgns/" + base;
-        }
-        out << e;
-    }
-
-    // Map packs: levels/*.cfg (+ the folders it references)
-    const QStringList packCfgs = QDir(gameRoot + "/levels").entryList(QStringList{"*.cfg"}, QDir::Files);
-    for (const QString &cfg : packCfgs) {
-        const QString base = QFileInfo(cfg).completeBaseName();
-        InstalledEntry e;
-        e.kind = "Map pack";
-        e.stock = kStockLevelCfgs.contains(base, Qt::CaseInsensitive);
-        const QString cfgPath = gameRoot + "/levels/" + cfg;
-        e.name = cfgValue(cfgPath, "NAME");
-        if (e.name.isEmpty()) {
-            e.name = base;
-        }
-        e.relPaths << "levels/" + cfg;
-        for (const QString &key : {"LEVELS_LOCATION", "CREATURES_LOCATION",
-                                   "CONFIGS_LOCATION", "MEDIA_LOCATION"}) {
-            const QString loc = cfgValue(cfgPath, key);
-            if (!loc.isEmpty() && QFileInfo(gameRoot + "/" + loc).isDir()) {
-                e.relPaths << loc;
-            }
-        }
-        out << e;
-    }
-
-    // Standalone maps: levels/personal/map*.lof (always user content)
-    const QString personalDir = gameRoot + "/levels/personal";
-    const QStringList lofs = QDir(personalDir).entryList(QStringList{"map*.lof"}, QDir::Files);
-    for (const QString &lof : lofs) {
-        const QString stem = QFileInfo(lof).completeBaseName(); // map00225
-        InstalledEntry e;
-        e.kind = "Map";
-        e.stock = false;
-        e.name = cfgValue(personalDir + "/" + lof, "NAME_TEXT");
-        if (e.name.isEmpty()) {
-            e.name = QObject::tr("Personal map %1").arg(stem);
-        }
-        const QStringList mapFiles = QDir(personalDir).entryList(QStringList{stem + ".*"}, QDir::Files);
-        for (const QString &f : mapFiles) {
-            e.relPaths << "levels/personal/" + f;
-        }
-        out << e;
-    }
-
-    // Mods: mods/*/ (always user content; the Mod Manager owns these too)
-    const QStringList modDirs = QDir(gameRoot + "/mods").entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    for (const QString &m : modDirs) {
-        InstalledEntry e;
-        e.kind = "Mod";
-        e.stock = false;
-        e.name = cfgValue(gameRoot + "/mods/" + m + "/mod.cfg", "Name");
-        if (e.name.isEmpty()) {
-            e.name = m;
-        }
-        e.relPaths << "mods/" + m;
-        out << e;
-    }
-
-    // What the scans above cannot see: an add-on that added files to something else,
-    // above all a Workshop map, which ships as levels/standard/mapNNNNN.* -- an
-    // addition to the stock Standard pack, not a pack, campaign, personal map or mod
-    // of its own. The install record names the files each install created; those no
-    // add-on entry above already covers are the item, listed under its Workshop name.
-    // Stock entries do not count: the Standard pack's entry names all of
-    // levels/standard, the very folder such a map was added to.
-    // A stock entry's own files are never the item's either: an archive that carries a
-    // byte-identical copy of, say, levels/standard.cfg has it recorded as kept
-    // (copytree.h), and Uninstall would take the Standard pack's cfg with the map.
-    QStringList covered;
-    QStringList stockOwn;
-    for (const InstalledEntry &e : std::as_const(out)) {
-        (e.stock ? stockOwn : covered) << e.relPaths;
-    }
-    for (const InstallRecord &rec : load_install_records(gameRoot)) {
-        QStringList own;
-        for (const QString &rel : install_record_present(gameRoot, rec)) {
-            if (!install_record_covered(rel, covered) && !stockOwn.contains(rel)) {
-                own << rel;
-            }
-        }
-        if (own.isEmpty()) {
-            continue;
-        }
-        InstalledEntry e;
-        e.kind = "Map";
-        e.stock = false;
-        e.name = rec.name;
-        e.relPaths = own;
-        out << e;
-    }
-
-    return out;
-}
 
 QString backupRoot(const QString &gameRoot)
 {
@@ -1098,6 +954,7 @@ void WorkshopBrowserDialog::installItem(const QJsonObject &item)
     record.id = QString::number(id);
     record.name = name;
     record.files = result.createdFiles;
+    record.stockListVersion = kStockCampaignsVersion; // AddonInstaller leaves out what it kept in a shipped campaign
     if (!save_install_record(gameRoot, record)) {
         qWarning() << "Could not write the install record" << install_record_path(gameRoot);
     }
