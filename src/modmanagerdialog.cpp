@@ -4,6 +4,7 @@
 #include "mod.h"
 #include "addoninstaller.h"
 #include "installrecord.h"
+#include "installedscan.h"
 #include "ui_modmanagerdialog.h"
 
 #include <QCoreApplication>
@@ -106,6 +107,7 @@ void ModManagerDialog::on_installButton_clicked()
     record.id = "file:" + archiveName;
     record.name = QFileInfo(archivePath).completeBaseName();
     record.files = result.createdFiles;
+    record.stockListVersion = kStockCampaignsVersion; // AddonInstaller leaves out what it kept in a shipped campaign
     save_install_record(QCoreApplication::applicationDirPath(), record);
 
     QString body = tr("Installed from %1:").arg(archiveName) + "\n\n• " + result.lines.join("\n• ") + "\n\n";

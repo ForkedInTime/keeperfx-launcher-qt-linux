@@ -7,21 +7,15 @@
 #include <QStringList>
 #include <QVector>
 
+#include "installedscan.h"
+
 class QComboBox;
 class QLineEdit;
 class QVBoxLayout;
 class QLabel;
 class QWidget;
 
-// An add-on found in the install. relPaths are gameRoot-relative files/dirs that
-// together make up the item (moved as a unit on uninstall). kind is a stable
-// English key ("Campaign"/"Map pack"/"Map"/"Mod") used for filtering.
-struct InstalledEntry {
-    QString name;
-    QString kind;
-    bool stock = false;
-    QStringList relPaths;
-};
+// InstalledEntry and the scan that fills it: installedscan.h
 
 // A previously-uninstalled item sitting in the backup, restorable.
 struct BackupEntry {
