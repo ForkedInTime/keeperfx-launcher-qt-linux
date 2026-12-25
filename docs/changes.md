@@ -31,7 +31,7 @@ into a conflict. A cherry-pick that touches one of the removed files conflicts o
 
 ## Features added on top
 
-The fork has grown well past the porting patches: 161 commits on top of the team's `master`, 142 of them this
+The fork has grown well past the porting patches: 162 commits on top of the team's `master`, 143 of them this
 fork's and 19 the team's own work taken early by cherry-pick, authors kept (count them with
 `git log --oneline --no-merges upstream/master..master`, `upstream` being dkfans/keeperfx-launcher-qt).
 Everything below is ours, not upstream's:
@@ -40,18 +40,27 @@ Everything below is ours, not upstream's:
   catalogue in-launcher with thumbnails, categories, search and ratings; install with one click. Thumbnails
   and the catalogue are cached on disk (stale-while-revalidate), and downloads fall back to the website when
   the API publishes no file.
-- **Installed manager** — a second tab listing what you actually have across `campgns/`, `levels/`,
-  `personal/` and `mods/`, distinguishing stock content from your own, with a reversible **Uninstall →
-  Restore** backed by a recycle bin. The launcher records what each install created (`installrecord.h`), so
-  a Workshop map that adds itself to a stock pack (`levels/standard/mapNNNNN.*`, the usual way single maps
-  ship) is listed and uninstalled on its own, and Browse marks an item installed by its id, not by guessing
-  from its name; before, such a map never appeared here and Browse kept offering *Install*. One installed by an
-  earlier launcher is registered by a *Reinstall*: files already there that are identical to the archive's
-  count as the item's, and a package install's stock files, which are links, never do.
+- **Installed manager** (`installedscan.h`) — a second tab listing what you actually have across `campgns/`,
+  `levels/`, `personal/` and `mods/`, distinguishing stock content (the 14 campaigns the game ships, Heroes'
+  Journey among them) from your own, with a reversible **Uninstall → Restore** backed by a recycle bin. A
+  campaign is its `.cfg`, its folder and the `<name>_*` folders named for it (land view, languages,
+  creatures, configs), except a folder another campaign or map pack uses: a dozen campaigns use the original
+  campaign's, and Post Ancient Keeper reads its text from Ancient Keeper's, so Uninstall takes a whole
+  campaign and never a folder another needs. The launcher records what each install created
+  (`installrecord.h`), so a Workshop map that adds itself to a stock pack (`levels/standard/mapNNNNN.*`, the
+  usual way single maps ship) is listed and uninstalled on its own, and Browse marks an item installed by
+  its id, not by guessing from its name; before, such a map never appeared here and Browse kept offering
+  *Install*. One installed by an earlier launcher is registered by a *Reinstall*: files already there that
+  are identical to the archive's count as the item's, and a package install's stock files, which are links,
+  never do. Inside a campaign the game ships, an install records only the files it added (a Workshop copy of
+  Ancient Keeper adds some 30 speech files), so Uninstall takes those and never the shipped campaign's own;
+  a record an earlier launcher wrote cannot tell the two apart, and leaves all of it to the shipped
+  campaign, as does one made before a campaign joined the list of those the game ships.
 - **Mod Manager** (`modmanager*.cpp`) — list mods, enable/disable them, persist `mods/load_order.cfg`.
 - **Universal installer** (`addoninstaller.cpp`) — one code path that installs mods, campaigns, map packs and
   loose maps from a `.7z`/`.zip`/`.rar`, detecting the format from the file rather than its name and
-  coping with the several archive layouts the workshop actually ships. When an install fails it says why
+  coping with the several archive layouts the workshop actually ships, a campaign wrapped in a second
+  `campgns/` folder included (The Necromancer). When an install fails it says why
   (a read-only folder on a package-managed install, say) instead of "nothing to install".
 - **Safe extraction** (`archiver.cpp`) — no archive the launcher opens, Workshop item or game update, can
   write outside its folder: symbolic links are never restored from an archive. (The 7-Zip library checks a

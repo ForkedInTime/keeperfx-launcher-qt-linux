@@ -137,6 +137,81 @@ int main(int argc, char **argv)
 		expect(looks_like_mod(cfgmod), "an engine config folder marks a mod");
 	}
 
+	{
+		// The Necromancer's real shape (workshop item 691): campgns/campgns/necro.cfg.
+		const QString necro = root + "/necro/campgns";
+		touch(necro + "/campgns/necro.cfg");
+		touch(necro + "/campgns/necro/map00001.dat");
+		touch(necro + "/campgns/necro_lnd/rgmap00.raw");
+		expectEq(container_content_dir(necro, "campgns"), necro + "/campgns",
+			"campgns/campgns/ is merged from the inner campgns/");
+
+		// The usual shape is used as it is.
+		const QString plain = root + "/plain/campgns";
+		touch(plain + "/keepagain.cfg");
+		touch(plain + "/keepagain/map00001.dat");
+		expectEq(container_content_dir(plain, "campgns"), plain, "a plain campgns/ is used as it is");
+
+		// Doubled more than once, and in another case.
+		const QString deep = root + "/deep/campgns";
+		touch(deep + "/Campgns/CAMPGNS/deep.cfg");
+		expectEq(container_content_dir(deep, "campgns"), deep + "/Campgns/CAMPGNS",
+			"every bare wrapper of the same name is stepped through, whatever its case");
+
+		// A file beside the inner folder means it is not a bare wrapper.
+		const QString withfile = root + "/withfile/campgns";
+		touch(withfile + "/readme.txt");
+		touch(withfile + "/campgns/x.cfg");
+		expectEq(container_content_dir(withfile, "campgns"), withfile,
+			"a folder with a file beside the inner one is used as it is");
+
+		// Two folders, or one of another name, are content, not a wrapper.
+		const QString two = root + "/two/campgns";
+		touch(two + "/campgns/a.cfg");
+		touch(two + "/other/b.cfg");
+		expectEq(container_content_dir(two, "campgns"), two, "a second folder beside it is content");
+		const QString other = root + "/other/mods";
+		touch(other + "/campgns/x.cfg");
+		expectEq(container_content_dir(other, "mods"), other,
+			"only a folder of the same name is a wrapper (mods/campgns stays)");
+
+		// The same rule for the other containers.
+		const QString mods = root + "/mods2/mods";
+		touch(mods + "/mods/coolmod/mod.cfg");
+		expectEq(container_content_dir(mods, "mods"), mods + "/mods", "mods/mods/ steps down too");
+
+		// A mod called "mods" is that mod, not a wrapper.
+		const QString modsmod = root + "/modsmod/mods";
+		touch(modsmod + "/mods/mod.cfg");
+		touch(modsmod + "/mods/creatrs/imp.cfg");
+		expectEq(container_content_dir(modsmod, "mods"), modsmod, "mods/mods/ that is itself a mod is not stepped into");
+
+		// Archive junk beside the inner folder does not stop the step.
+		const QString junk = root + "/junk/campgns";
+		touch(junk + "/.DS_Store");
+		touch(junk + "/__MACOSX/campgns/._x.cfg");
+		touch(junk + "/campgns/x.cfg");
+		expectEq(container_content_dir(junk, "campgns"), junk + "/campgns",
+			"macOS junk (.DS_Store, __MACOSX) beside the inner folder does not count");
+
+		// AppleDouble and desktop.ini do not count either.
+		const QString dbl = root + "/dbl/campgns";
+		touch(dbl + "/._campgns");
+		touch(dbl + "/desktop.ini");
+		touch(dbl + "/campgns/y.cfg");
+		expectEq(container_content_dir(dbl, "campgns"), dbl + "/campgns", "._campgns and desktop.ini beside the inner folder do not count");
+
+		// The same for multiplayer maps.
+		const QString mp = root + "/mp/multiplayer";
+		touch(mp + "/multiplayer/map00001.dat");
+		expectEq(container_content_dir(mp, "multiplayer"), mp + "/multiplayer", "multiplayer/multiplayer/ is stepped through");
+
+		// An empty container stays put.
+		const QString empty = root + "/empty/levels";
+		QDir().mkpath(empty);
+		expectEq(container_content_dir(empty, "levels"), empty, "an empty container is used as it is");
+	}
+
 	if (g_failures > 0) {
 		std::printf("\n%d addon shape test(s) FAILED.\n", g_failures);
 		return 1;

@@ -29,6 +29,13 @@ struct InstallRecord {
 	QString     id;    // Workshop item id, or "file:<archive name>" for a local archive
 	QString     name;  // the item's name as the user saw it
 	QStringList files; // gameRoot-relative files (or a mod's folder) the install created
+	// Not 0: inside the campaigns the game shipped as of that version of the stock
+	// list (installedscan.h, kStockCampaignsVersion), files names only what the install
+	// created. An earlier launcher also recorded the files it found there identical to
+	// the archive's -- for a Workshop copy of a shipped campaign, hundreds of the
+	// shipped campaign's own files -- and such a record cannot tell them apart; nor can
+	// one made before a campaign joined the list, for that campaign.
+	int         stockListVersion = 0;
 };
 
 inline QString install_record_path(const QString & gameRoot)
@@ -66,6 +73,7 @@ inline QVector<InstallRecord> load_install_records(const QString & gameRoot)
 		InstallRecord r;
 		r.id = o["id"].toString();
 		r.name = o["name"].toString();
+		r.stockListVersion = o["stockListVersion"].toInt(0);
 		for (const QJsonValue & p : o["files"].toArray()) {
 			const QString rel = p.toString();
 			if (install_record_path_is_safe(rel)) {
@@ -81,7 +89,9 @@ inline QVector<InstallRecord> load_install_records(const QString & gameRoot)
 
 // Add an install to the record. Installing the same item again keeps what it
 // created before and adds what it created this time: a reinstall over an existing
-// copy creates nothing, and must not make the item look uninstalled.
+// copy creates nothing, and must not make the item look uninstalled. The merged
+// record keeps stockListVersion only if both had the same: an earlier record's files
+// stay as they are.
 inline bool save_install_record(const QString & gameRoot, const InstallRecord & rec)
 {
 	QVector<InstallRecord> all = load_install_records(gameRoot);
@@ -89,6 +99,9 @@ inline bool save_install_record(const QString & gameRoot, const InstallRecord & 
 	for (InstallRecord & r : all) {
 		if (r.id == rec.id) {
 			r.name = rec.name;
+			if (r.stockListVersion != rec.stockListVersion) {
+				r.stockListVersion = 0;
+			}
 			for (const QString & f : rec.files) {
 				if (!r.files.contains(f)) {
 					r.files << f;
@@ -114,6 +127,9 @@ inline bool save_install_record(const QString & gameRoot, const InstallRecord & 
 		o["id"] = r.id;
 		o["name"] = r.name;
 		o["files"] = files;
+		if (r.stockListVersion != 0) {
+			o["stockListVersion"] = r.stockListVersion;
+		}
 		items.append(o);
 	}
 	QJsonObject root;
