@@ -313,6 +313,11 @@ public:
         for (const QString &var : bundledVars) {
             env.remove(var);
         }
+        // The launcher's own UI scale (main.cpp), not one the player set for it.
+        if (env.contains(QStringLiteral("KFX_LAUNCHER_SET_QT_SCALE_FACTOR"))) {
+            env.remove(QStringLiteral("QT_SCALE_FACTOR"));
+            env.remove(QStringLiteral("KFX_LAUNCHER_SET_QT_SCALE_FACTOR"));
+        }
         return env;
     }
 

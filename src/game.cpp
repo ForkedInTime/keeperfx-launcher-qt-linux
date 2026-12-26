@@ -231,6 +231,11 @@ void Game::onProcessFinished(int exitCode, QProcess::ExitStatus exitStatus)
     emit gameEnded(exitCode, exitStatus);
 }
 
+bool Game::isRunning() const
+{
+    return process->state() != QProcess::NotRunning;
+}
+
 QString Game::getErrorString()
 {
     return this->errorString;
