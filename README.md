@@ -8,12 +8,12 @@ This is a **Linux-native fork** of the KeeperFX team's settings launcher
 [KeeperFX Tux Edition](https://github.com/ForkedInTime/keeperfx-tux-edition).
 
 ![The KeeperFX Tux Edition launcher — the latest workshop items, Tux Edition release news, and buttons for
-Settings, Mods, Workshop, Browse Workshop and Map Editor](./docs/img/launcher-1.4.0.6103.png)
+Settings, Mods, Workshop, Browse Workshop and Map Editor](./docs/img/launcher-1.4.0.6331.png)
 
 ![The Workshop browser inside the launcher — maps sorted by rating, with Details, Install and Reinstall
-buttons](./docs/img/launcher-1.4.0.6103-workshop.png)
+buttons](./docs/img/launcher-1.4.0.6331-workshop.png)
 
-<sub>The launcher as of 1.4.0.6103 (November 2026). These pictures are replaced whenever the launcher changes.
+<sub>The launcher as of 1.4.0.6331 (December 2026). These pictures are replaced whenever the launcher changes.
 **[Every screen of the launcher »](docs/screenshots.md)** — all eight Settings tabs, the Mod Manager, installed add-ons, the Play menu and its dialogs, the update check, the map editor.</sub>
 
 > ⚠️ **Unofficial — not affiliated with the KeeperFX team.** The launcher is *their* work; this fork only adds
@@ -44,7 +44,7 @@ everything in it, or the Arch package or Flatpak
   issue tracker as a zip you attach, with a save and the crashed game's replay if you want them (the launcher
   sends nothing anywhere), a single-instance lock and UI scaling.
 
-163 commits on top of the team's `master`, 144 of them this fork's.
+164 commits on top of the team's `master`, 145 of them this fork's.
 **[Everything this fork changes »](docs/changes.md)**
 
 ## 🛠️ Build from source
