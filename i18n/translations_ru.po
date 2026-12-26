@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 15:57-0800\n"
+"POT-Creation-Date: 2026-12-24 21:16-0800\n"
 "PO-Revision-Date: 2026-10-07 07:40+0200\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -285,6 +285,10 @@ msgstr ""
 "Если у вас остался файл сохранения игры, прикрепите его к этой форме. Его "
 "содержимое может указывать на источник проблемы."
 
+msgctxt "CrashDialog|Checkbox"
+msgid "Include a replay of the game up to the crash"
+msgstr ""
+
 msgctxt "CrashDialog|Button"
 msgid "Close"
 msgstr ""
@@ -300,6 +304,20 @@ msgstr "Файлы сохранений не найдены"
 msgctxt "CrashDialog|Default Savefile"
 msgid "None"
 msgstr "Отсутствует"
+
+msgctxt "CrashDialog|Checkbox"
+msgid "No replay was being recorded"
+msgstr ""
+
+msgctxt "CrashDialog|Checkbox"
+msgid "The replay could not be included"
+msgstr ""
+
+msgctxt "CrashDialog|Tooltip"
+msgid ""
+"A replay holds the players' input, their names and their chat in this game, "
+"and nothing else from your computer."
+msgstr ""
 
 #, qt-format
 msgctxt "CrashDialog|MessageBox Text"
@@ -1062,15 +1080,6 @@ msgid "KeeperFX Update"
 msgstr "Обновление KeeperFX"
 
 msgctxt "LauncherMainWindow|MessageBox Text"
-msgid ""
-"This copy of KeeperFX was installed by your package manager, which owns the "
-"game files.\n"
-"\n"
-"Update it the same way you installed it — for example 'yay -Syu' on Arch — "
-"and this launcher will follow along."
-msgstr ""
-
-msgctxt "LauncherMainWindow|MessageBox Text"
 msgid "No updates at this time — you're on the latest version!"
 msgstr ""
 
@@ -1083,6 +1092,91 @@ msgstr ""
 "Не удалось скачать актуальную версию KeeperFX. Попробуйте позже.\n"
 "\n"
 "Если проблема повторяется, проверьте настройки сети и брандмауэра."
+
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid ""
+"This copy of KeeperFX was installed by your package manager, which owns the "
+"game files.\n"
+"\n"
+"Update it the same way you installed it — for example 'yay -Syu' on Arch — "
+"and this launcher will follow along."
+msgstr ""
+
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid ""
+"Unable to grab the latest KeeperFX version from the AUR. Try again later.\n"
+"\n"
+"If the issue persists, check your internet connection and firewall settings."
+msgstr ""
+
+#, qt-format
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid ""
+"KeeperFX %1 is being installed in a terminal window. The launcher restarts "
+"on it once it is installed.\n"
+"\n"
+"If you closed that window, open a new one."
+msgstr ""
+
+msgctxt "LauncherMainWindow|MessageBox Button"
+msgid "Open a new window"
+msgstr ""
+
+msgctxt "LauncherMainWindow|MessageBox Button"
+msgid "Keep waiting"
+msgstr ""
+
+#, qt-format
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid "KeeperFX %1 is available; you have %2."
+msgstr ""
+
+msgctxt "LauncherMainWindow|Terminal Text"
+msgid "Finished."
+msgstr ""
+
+msgctxt "LauncherMainWindow|Terminal Text"
+msgid "The update stopped. Exit code:"
+msgstr ""
+
+msgctxt "LauncherMainWindow|Terminal Text"
+msgid "Press Enter to close this window and go back to the KeeperFX launcher."
+msgstr ""
+
+#, qt-format
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid ""
+"This copy was installed by your package manager, so %1 updates it: a "
+"terminal window opens and runs '%1 -Syu', which asks for your password and "
+"brings the rest of your system up to date too. When it is done, the launcher "
+"restarts on the new version."
+msgstr ""
+
+#, qt-format
+msgctxt "LauncherMainWindow|MessageBox Button"
+msgid "Update with %1"
+msgstr ""
+
+msgctxt "LauncherMainWindow|MessageBox Button"
+msgid "Not now"
+msgstr ""
+
+#, qt-format
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid ""
+"The terminal window could not be opened. Run '%1 -Syu' in a terminal "
+"yourself; the launcher follows along."
+msgstr ""
+
+#, qt-format
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid "KeeperFX %1 is installed. Start the launcher again to use it."
+msgstr ""
+
+#, qt-format
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid "KeeperFX %1 is installed. Restart the launcher now to use it?"
+msgstr ""
 
 msgctxt "LauncherMainWindow|MessageBox Title"
 msgid "KeeperFX Verification Error"
@@ -1100,6 +1194,27 @@ msgstr ""
 "\n"
 "%1\n"
 "Используйте только официальные файлы KeeperFX."
+
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid ""
+"KeeperFX is being updated in the terminal window. Start the game once the "
+"update has finished."
+msgstr ""
+
+#, qt-format
+msgctxt "LauncherMainWindow|MessageBox Text"
+msgid ""
+"KeeperFX %1 is being installed in a terminal window. A game started now may "
+"have its files replaced while it runs."
+msgstr ""
+
+msgctxt "LauncherMainWindow|MessageBox Button"
+msgid "Start anyway"
+msgstr ""
+
+msgctxt "LauncherMainWindow|MessageBox Button"
+msgid "Wait"
+msgstr ""
 
 #, qt-format
 msgctxt "LauncherMainWindow|MessageBox Text"

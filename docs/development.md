@@ -31,10 +31,10 @@ built from this repo alone will refuse RAR Workshop items — with a message say
 `tests/run.sh` builds and runs the standalone logic tests (version parsing and channel classification,
 archive-shape detection, tree copying, workshop URL handling, crash-report context, KFXS save titles, the
 install record, what the Installed tab lists, the lobby server choice, keeping comments in a saved `.cfg`,
-the replay list, Copy to Clipboard, and the About tab's layout) straight from source — no launcher build
-required. It exits non-zero on failure. The Settings window test (`tests/test_settingsfit.cpp`, every
-language, nothing cut off) is built from the whole launcher, so it runs only when `LAUNCHER_BUILD_DIR` names
-a CMake build folder:
+the replay list, Copy to Clipboard, the About tab's layout, and the AUR update's versions, terminals and
+scripts) straight from source — no launcher build required. It exits non-zero on failure. The Settings
+window test (`tests/test_settingsfit.cpp`, every language, nothing cut off) is built from the whole
+launcher, so it runs only when `LAUNCHER_BUILD_DIR` names a CMake build folder:
 `LAUNCHER_BUILD_DIR=build tests/run.sh`.
 
 ## CI

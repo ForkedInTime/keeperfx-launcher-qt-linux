@@ -15,13 +15,16 @@
 #include <QMovie>
 #include <QObject>
 #include <QProcess>
+#include <QPushButton>
 #include <QShortcut>
 #include <QTimer>
 #include <QUrl>
 #include <QWindow>
 #include <QtConcurrent/QtConcurrentRun>
+#include <QFutureWatcher>
 
 #include "apiclient.h"
+#include "packagedupdate.h"
 #include "campaign.h"
 #include "certificate.h"
 #include "clickablelabel.h"
@@ -71,6 +74,7 @@ LauncherMainWindow::LauncherMainWindow(QWidget *parent)
     connect(this, &LauncherMainWindow::kfxNetRetrieval, this, &LauncherMainWindow::onKfxNetRetrieval, Qt::QueuedConnection);
     connect(this, &LauncherMainWindow::kfxNetImagesLoaded, this, &LauncherMainWindow::onKfxNetImagesLoaded, Qt::QueuedConnection);
     connect(this, &LauncherMainWindow::updateFound, this, &LauncherMainWindow::onUpdateFound);
+    connect(this, &LauncherMainWindow::packagedUpdateFound, this, &LauncherMainWindow::onPackagedUpdateFound);
     connect(this, &LauncherMainWindow::showUpdateIcon, this, &LauncherMainWindow::onShowUpdateIcon);
     connect(this, &LauncherMainWindow::filesToRemoveFound, this, &LauncherMainWindow::onFilesToRemoveFound);
     connect(game, &Game::gameEnded, this, &LauncherMainWindow::onGameEnded);
@@ -1344,34 +1348,26 @@ void LauncherMainWindow::onShowUpdateIcon(bool show)
 
 // Wrapper function because we can't use the 'ignoreInterval' parameter in slots
 void LauncherMainWindow::forceKfxUpdateCheck() {
-    this->checkForKfxUpdate(true);
+    // A click on the version label: the player asked, so an update they put off
+    // earlier is offered again (it still says nothing when there is none).
+    this->checkForKfxUpdate(true, false, true);
 }
 
-void LauncherMainWindow::checkForKfxUpdate(bool ignoreInterval, bool showMessageBox)
+void LauncherMainWindow::checkForKfxUpdate(bool ignoreInterval, bool showMessageBox, bool playerAsked)
 {
     qDebug() << "Checking for KeeperFX update";
 
-    // An install assembled by a package manager cannot be updated from here:
-    // its engine and data are root-owned files outside the game directory, and
-    // the updater would download the whole payload only to fail extracting over
-    // them. Say so rather than offering an update that cannot be applied.
-    if (Helper::isPackageManagedInstall()) {
-        qInfo() << "Not checking for updates: this install is managed by a package manager";
-        if (showMessageBox) {
-            QMessageBox::information(this,
-                                     tr("KeeperFX Update", "MessageBox Title"),
-                                     tr("This copy of KeeperFX was installed by your package manager, "
-                                        "which owns the game files.\n\n"
-                                        "Update it the same way you installed it — for example "
-                                        "'yay -Syu' on Arch — and this launcher will follow along.",
-                                        "MessageBox Text"));
-        }
-        checkForFileRemoval(); // Check if there are any files that should be removed
-        return;
-    }
+    // An install assembled by a package manager cannot be updated by the launcher's
+    // own updater: its engine and data are root-owned files outside the game
+    // directory, and the updater would download the whole payload only to fail
+    // extracting over them. It is checked against what the package manager offers
+    // instead, and updated by it (checkForPackagedUpdate). The interval below
+    // applies to it as to any other install.
+    const bool packageManaged = Helper::isPackageManagedInstall();
 
     // Only update from stable and alpha
-    if (KfxVersion::currentVersion.type != KfxVersion::ReleaseType::STABLE &&
+    if (packageManaged == false &&
+        KfxVersion::currentVersion.type != KfxVersion::ReleaseType::STABLE &&
         KfxVersion::currentVersion.type != KfxVersion::ReleaseType::ALPHA) {
         qDebug() << "Not updating because we are not on stable or alpha version";
         checkForFileRemoval(); // Check if there are any files that should be removed
@@ -1420,7 +1416,20 @@ void LauncherMainWindow::checkForKfxUpdate(bool ignoreInterval, bool showMessage
 
     // Spawn a thread
     // We don't want any slow internet connections block our main thread
-    QThread::create([this, showMessageBox]() {
+    // Read here, not on the thread: the offer writes it from the GUI thread.
+    const QString declinedVersion = packageManaged
+        ? Settings::getLauncherSetting("PACKAGED_UPDATE_DECLINED").toString() : QString();
+
+    QThread::create([this, showMessageBox, playerAsked, packageManaged, declinedVersion]() {
+
+        if (packageManaged) {
+            // When an update is offered, the leftover-file check runs after the offer
+            // (onPackagedUpdateFound), as the AppImage path runs it after its dialog.
+            if (checkForPackagedUpdate(showMessageBox, showMessageBox || playerAsked, declinedVersion) == false) {
+                checkForFileRemoval(); // Check if there are any files that should be removed
+            }
+            return;
+        }
 
         // Get release type
         QString typeString = Settings::getLauncherSetting("CHECK_FOR_UPDATES_RELEASE").toString();
@@ -1466,10 +1475,14 @@ void LauncherMainWindow::checkForKfxUpdate(bool ignoreInterval, bool showMessage
             }
         } else {
             if(showMessageBox) {
-                QMessageBox::warning(this,
-                    tr("KeeperFX Update", "MessageBox Title"),
-                    tr("Unable to grab latest KeeperFX version from the website. Try again later.\n\n"
-                        "If the issue persists, check your internet connection and firewall settings.", "MessageBox Text"));
+                // On the GUI thread: this lambda runs on the update-check thread, where
+                // a widget must not be created.
+                QMetaObject::invokeMethod(this, [this]() {
+                    QMessageBox::warning(this,
+                        tr("KeeperFX Update", "MessageBox Title"),
+                        tr("Unable to grab latest KeeperFX version from the website. Try again later.\n\n"
+                            "If the issue persists, check your internet connection and firewall settings.", "MessageBox Text"));
+                }, Qt::QueuedConnection);
             }
         }
 
@@ -1477,6 +1490,307 @@ void LauncherMainWindow::checkForKfxUpdate(bool ignoreInterval, bool showMessage
         checkForFileRemoval();
 
     })->start();
+}
+
+// The text players were shown before the packaged update check existed, still right
+// whenever the launcher cannot do the update itself. One copy, so the translations
+// that exist for it keep matching.
+QString LauncherMainWindow::packagedHowToUpdateText()
+{
+    return tr("This copy of KeeperFX was installed by your package manager, "
+              "which owns the game files.\n\n"
+              "Update it the same way you installed it — for example "
+              "'yay -Syu' on Arch — and this launcher will follow along.",
+              "MessageBox Text");
+}
+
+// The update check of a package-managed install (see packagedupdate.h). Runs on the
+// update-check thread: everything it shows goes through the GUI thread. True when an
+// update was offered.
+bool LauncherMainWindow::checkForPackagedUpdate(bool showMessageBox, bool playerAsked, const QString &declinedVersion)
+{
+    qInfo() << "This install is managed by a package manager: comparing pacman's version with the AUR's";
+
+    emit this->showUpdateIcon(true);
+    const std::optional<QString> installed = PackagedUpdate::installedVersion();
+    const std::optional<QString> latest = installed ? PackagedUpdate::latestAurVersion() : std::nullopt;
+    emit this->showUpdateIcon(false);
+
+    // Not a package pacman knows (another distribution's, or a layout made by hand).
+    if (!installed) {
+        qInfo() << "pacman knows no" << PackagedUpdate::enginePackage() << "package; nothing to compare";
+        if (showMessageBox) {
+            QMetaObject::invokeMethod(this, [this]() {
+                QMessageBox::information(this, tr("KeeperFX Update", "MessageBox Title"), packagedHowToUpdateText());
+            }, Qt::QueuedConnection);
+        }
+        return false;
+    }
+
+    if (!latest) {
+        if (showMessageBox) {
+            QMetaObject::invokeMethod(this, [this]() {
+                QMessageBox::warning(this, tr("KeeperFX Update", "MessageBox Title"),
+                    tr("Unable to grab the latest KeeperFX version from the AUR. Try again later.\n\n"
+                       "If the issue persists, check your internet connection and firewall settings.",
+                       "MessageBox Text"));
+            }, Qt::QueuedConnection);
+        }
+        return false;
+    }
+
+    const std::optional<int> order = PackagedUpdate::compareVersions(*latest, *installed);
+    if (!order) {
+        qWarning() << "Could not compare" << *latest << "with" << *installed << "(vercmp)";
+        if (showMessageBox) {
+            QMetaObject::invokeMethod(this, [this]() {
+                QMessageBox::information(this, tr("KeeperFX Update", "MessageBox Title"), packagedHowToUpdateText());
+            }, Qt::QueuedConnection);
+        }
+        return false;
+    }
+
+    if (*order <= 0) {
+        qDebug() << "No updates found: installed" << *installed << "and the AUR offers" << *latest;
+        if (showMessageBox) {
+            QMetaObject::invokeMethod(this, [this]() {
+                QMessageBox::information(this, tr("KeeperFX Update", "MessageBox Title"),
+                    tr("No updates at this time — you're on the latest version!", "MessageBox Text"));
+            }, Qt::QueuedConnection);
+        }
+        return false;
+    }
+
+    // "Not now" for this exact version keeps the automatic check quiet about it (the
+    // interval is 0 days by default, so it would ask at every start); a newer version
+    // or a rebuild asks again, and a check the player asks for always does.
+    if (playerAsked == false && declinedVersion == *latest) {
+        qInfo() << "Update" << *latest << "was declined before; the automatic check does not ask again";
+        return false;
+    }
+
+    qDebug() << "Update found:" << *latest << "(installed" << *installed << ", from the AUR)";
+    emit this->packagedUpdateFound(*installed, *latest, playerAsked);
+    return true;
+}
+
+void LauncherMainWindow::onPackagedUpdateFound(QString installedVersion, QString latestVersion, bool askedFor)
+{
+    this->onShowUpdateIcon(false);
+
+    // One offer at a time: the startup check, the version label and a settings save can
+    // each find the update while a dialog of this is still open.
+    if (packagedOfferOpen) {
+        qInfo() << "An update offer is already open";
+        return;
+    }
+    packagedOfferOpen = true;
+    offerPackagedUpdate(installedVersion, latestVersion, askedFor);
+    packagedOfferOpen = false;
+
+    // Deferred until the offer is answered, so its dialog does not open on top.
+    checkForFileRemoval();
+}
+
+void LauncherMainWindow::offerPackagedUpdate(const QString &installedVersion, const QString &latestVersion, bool askedFor)
+{
+    // While a terminal from an earlier offer is being waited for, only a check the
+    // player asked for says so -- and lets them open another, if they closed it. The
+    // earlier one keeps being watched until a new terminal has started: it may still
+    // be running.
+    bool reopen = false;
+    if (packagedUpgradeTimer != nullptr && packagedUpgradeTimer->isActive()) {
+        if (askedFor == false) {
+            qInfo() << "An update through the package manager is already under way";
+            return;
+        }
+        QMessageBox again(QMessageBox::Information, tr("KeeperFX Update", "MessageBox Title"),
+            tr("KeeperFX %1 is being installed in a terminal window. The launcher restarts on it "
+               "once it is installed.\n\nIf you closed that window, open a new one.", "MessageBox Text")
+                .arg(packagedUpgradeTarget),
+            QMessageBox::NoButton, this);
+        QPushButton *openAgain = again.addButton(tr("Open a new window", "MessageBox Button"), QMessageBox::AcceptRole);
+        QPushButton *wait = again.addButton(tr("Keep waiting", "MessageBox Button"), QMessageBox::RejectRole);
+        again.setDefaultButton(wait);
+        again.exec();
+        // The update may have finished while the box was open: its restart offer
+        // has been made, and there is nothing left to open a window for.
+        if (packagedUpgradeTimer->isActive() == false || again.clickedButton() != openAgain) {
+            return;
+        }
+        reopen = true;
+    }
+
+    const QString available = tr("KeeperFX %1 is available; you have %2.", "MessageBox Text")
+                                  .arg(latestVersion, installedVersion);
+
+    const QString helper = PackagedUpdate::findAurHelper();
+    const QString helperName = QFileInfo(helper).fileName();
+    std::optional<PackagedUpdate::TerminalLaunch> terminal;
+    if (helper.isEmpty() == false) {
+        terminal = PackagedUpdate::findTerminal(PackagedUpdate::upgradeCommand(
+            helper,
+            tr("Finished.", "Terminal Text"),
+            tr("The update stopped. Exit code:", "Terminal Text"),
+            tr("Press Enter to close this window and go back to the KeeperFX launcher.", "Terminal Text")));
+    }
+
+    // Without an AUR helper or a terminal to run it in, say what to run instead.
+    if (terminal.has_value() == false) {
+        qInfo() << "No AUR helper (yay, paru) or no terminal to run it in; telling the player";
+        QMessageBox::information(this, tr("KeeperFX Update", "MessageBox Title"),
+                                 available + "\n\n" + packagedHowToUpdateText());
+        return;
+    }
+
+    // The player has already said yes, in the box above, when a window is opened again.
+    if (reopen == false) {
+        QMessageBox box(QMessageBox::Information, tr("KeeperFX Update", "MessageBox Title"),
+            available + "\n\n" +
+            tr("This copy was installed by your package manager, so %1 updates it: a terminal "
+               "window opens and runs '%1 -Syu', which asks for your password and brings the "
+               "rest of your system up to date too. When it is done, the launcher restarts on "
+               "the new version.", "MessageBox Text").arg(helperName),
+            QMessageBox::NoButton, this);
+        QPushButton *updateButton = box.addButton(tr("Update with %1", "MessageBox Button").arg(helperName),
+                                                  QMessageBox::AcceptRole);
+        QPushButton *notNow = box.addButton(tr("Not now", "MessageBox Button"), QMessageBox::RejectRole);
+        box.setDefaultButton(updateButton);
+        box.exec();
+        if (box.clickedButton() != updateButton) {
+            // Only the player's own "Not now" (Escape and closing the box count as it)
+            // silences this version, not a box that closed with the launcher.
+            if (box.clickedButton() == notNow) {
+                qInfo() << "Update through" << helperName << "declined";
+                Settings::setLauncherSetting("PACKAGED_UPDATE_DECLINED", latestVersion);
+            }
+            return;
+        }
+    }
+
+    QProcess terminalProcess;
+    terminalProcess.setProgram(terminal->program);
+    terminalProcess.setArguments(terminal->arguments);
+    terminalProcess.setProcessEnvironment(Helper::cleanedEnvironment());
+    if (terminalProcess.startDetached() == false) {
+        qWarning() << "Could not start" << terminal->program;
+        QMessageBox::warning(this, tr("KeeperFX Update", "MessageBox Title"),
+            tr("The terminal window could not be opened. Run '%1 -Syu' in a terminal "
+               "yourself; the launcher follows along.", "MessageBox Text").arg(helperName));
+        return;
+    }
+    qInfo() << "Started" << terminal->program << "to run" << helperName << "-Syu for" << latestVersion;
+    watchPackagedUpgrade(latestVersion);
+}
+
+// The terminal cannot be waited for -- several (GNOME's, Xfce's) hand the window to a
+// server and return at once -- so the package itself is watched: once pacman has the
+// new engine package and its transaction is over, the update is done.
+void LauncherMainWindow::watchPackagedUpgrade(const QString &targetVersion)
+{
+    if (packagedUpgradeTimer == nullptr) {
+        packagedUpgradeTimer = new QTimer(this);
+        packagedUpgradeTimer->setInterval(4000);
+        connect(packagedUpgradeTimer, &QTimer::timeout, this, &LauncherMainWindow::onPackagedUpgradeTick);
+    }
+    packagedUpgradeTarget = targetVersion;
+    packagedUpgradeClock.start();
+    packagedUpgradeTimer->start();
+}
+
+// Each look at pacman runs off the GUI thread: pacman and vercmp take milliseconds,
+// but under the disk load of a large upgrade they can take seconds, and the window
+// must not freeze for them. The pool task does not know the window: its result comes
+// back through a watcher the window owns, so a launcher closed meanwhile drops it.
+void LauncherMainWindow::onPackagedUpgradeTick()
+{
+    // Given up on after an hour: the player closed the terminal, or said no to it.
+    if (packagedUpgradeClock.elapsed() > 60LL * 60 * 1000) {
+        qInfo() << "Stopped waiting for" << packagedUpgradeTarget << "to be installed";
+        packagedUpgradeTimer->stop();
+        return;
+    }
+    if (packagedTickInFlight) {
+        return;
+    }
+    packagedTickInFlight = true;
+    const QString target = packagedUpgradeTarget;
+    auto *watcher = new QFutureWatcher<std::optional<QString>>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, target]() {
+        const std::optional<QString> done = watcher->result();
+        watcher->deleteLater();
+        packagedTickInFlight = false;
+        if (!done || packagedUpgradeTimer == nullptr || packagedUpgradeTimer->isActive() == false
+            || packagedUpgradeTarget != target) {
+            return;
+        }
+        packagedUpgradeTimer->stop();
+        qInfo() << "pacman now has" << *done;
+        offerPackagedRestart(*done);
+    });
+    watcher->setFuture(QtConcurrent::run([target]() -> std::optional<QString> {
+        if (PackagedUpdate::transactionRunning()) {
+            return std::nullopt;
+        }
+        const std::optional<QString> installed = PackagedUpdate::installedVersion();
+        if (!installed) {
+            return std::nullopt;
+        }
+        const std::optional<int> order = PackagedUpdate::compareVersions(*installed, target);
+        // Looked at again after the query: a transaction that began meanwhile is not
+        // over yet.
+        if (!order || *order < 0 || PackagedUpdate::transactionRunning()) {
+            return std::nullopt;
+        }
+        return installed;
+    }));
+}
+
+void LauncherMainWindow::offerPackagedRestart(const QString &installedVersion)
+{
+    // Quitting the launcher would end a game it started, so the offer waits for the game.
+    if (game->isRunning()) {
+        qInfo() << "Restart offer waits for the game to end";
+        packagedRestartPending = installedVersion;
+        return;
+    }
+    packagedRestartPending.clear();
+
+    const QString wrapper = PackagedUpdate::launcherWrapper();
+    if (wrapper.isEmpty()) {
+        QMessageBox::information(this, tr("KeeperFX Update", "MessageBox Title"),
+            tr("KeeperFX %1 is installed. Start the launcher again to use it.", "MessageBox Text")
+                .arg(installedVersion));
+        return;
+    }
+    // Yes is the default: the player has just asked for this update, and Enter must
+    // not quietly decline it (Qt would otherwise leave the choice to the style).
+    if (QMessageBox::question(this, tr("KeeperFX Update", "MessageBox Title"),
+            tr("KeeperFX %1 is installed. Restart the launcher now to use it?", "MessageBox Text")
+                .arg(installedVersion),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes) {
+        return;
+    }
+
+    // The wrapper assembles the game directory it is told to (KEEPERFX_HOME, else the
+    // default one): this launcher's own, which need not be the default.
+    const QStringList command = PackagedUpdate::restartCommand(QCoreApplication::applicationPid(), wrapper,
+                                                               LauncherOptions::getArguments());
+    QProcessEnvironment env = Helper::cleanedEnvironment();
+    env.insert(QStringLiteral("KEEPERFX_HOME"), QDir(QCoreApplication::applicationDirPath()).absolutePath());
+    QProcess restart;
+    restart.setProgram(command.first());
+    restart.setArguments(command.mid(1));
+    restart.setProcessEnvironment(env);
+    if (restart.startDetached() == false) {
+        qWarning() << "Could not start" << wrapper;
+        QMessageBox::information(this, tr("KeeperFX Update", "MessageBox Title"),
+            tr("KeeperFX %1 is installed. Start the launcher again to use it.", "MessageBox Text")
+                .arg(installedVersion));
+        return;
+    }
+    qInfo() << "Restarting through" << wrapper;
+    QApplication::quit();
 }
 
 void LauncherMainWindow::verifyBinaryCertificates()
@@ -1533,6 +1847,29 @@ void LauncherMainWindow::verifyBinaryCertificates()
 
 void LauncherMainWindow::startGame(Game::StartType startType, QVariant data1, QVariant data2, QVariant data3)
 {
+    // pacman replaces the engine and the data under a game started while it installs:
+    // that waits. Before that, while the update is still downloading or building, the
+    // player is told and may start anyway.
+    if (packagedUpgradeTimer != nullptr && packagedUpgradeTimer->isActive()) {
+        if (PackagedUpdate::transactionRunning()) {
+            QMessageBox::information(this, tr("KeeperFX Update", "MessageBox Title"),
+                tr("KeeperFX is being updated in the terminal window. Start the game once the update "
+                   "has finished.", "MessageBox Text"));
+            return;
+        }
+        QMessageBox ask(QMessageBox::Question, tr("KeeperFX Update", "MessageBox Title"),
+            tr("KeeperFX %1 is being installed in a terminal window. A game started now may have "
+               "its files replaced while it runs.", "MessageBox Text").arg(packagedUpgradeTarget),
+            QMessageBox::NoButton, this);
+        QPushButton *startAnyway = ask.addButton(tr("Start anyway", "MessageBox Button"), QMessageBox::AcceptRole);
+        QPushButton *wait = ask.addButton(tr("Wait", "MessageBox Button"), QMessageBox::RejectRole);
+        ask.setDefaultButton(wait);
+        ask.exec();
+        if (ask.clickedButton() != startAnyway) {
+            return;
+        }
+    }
+
     // Disable buttons that should not be avilable when the game is running
     ui->playButton->setDisabled(true);
     ui->playExtraButton->setDisabled(true);
@@ -1587,6 +1924,11 @@ void LauncherMainWindow::onGameEnded(int exitCode, QProcess::ExitStatus exitStat
 
     // Not really required but good to occasionally refresh
     refreshCampaignMenu();
+
+    // An update through the package manager finished while the game was running.
+    if (packagedRestartPending.isEmpty() == false) {
+        offerPackagedRestart(packagedRestartPending);
+    }
 }
 
 void LauncherMainWindow::refreshKfxVersionInGui()

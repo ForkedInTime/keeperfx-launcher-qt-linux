@@ -33,6 +33,9 @@ public:
 
     QString getErrorString();
 
+    // True while the game this launcher started is still running.
+    bool isRunning() const;
+
 signals:
     void gameEnded(int exitCode, QProcess::ExitStatus exitStatus);
 

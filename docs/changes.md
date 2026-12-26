@@ -31,7 +31,7 @@ into a conflict. A cherry-pick that touches one of the removed files conflicts o
 
 ## Features added on top
 
-The fork has grown well past the porting patches: 161 commits on top of the team's `master`, 142 of them this
+The fork has grown well past the porting patches: 163 commits on top of the team's `master`, 144 of them this
 fork's and 19 the team's own work taken early by cherry-pick, authors kept (count them with
 `git log --oneline --no-merges upstream/master..master`, `upstream` being dkfans/keeperfx-launcher-qt).
 Everything below is ours, not upstream's:
@@ -82,6 +82,20 @@ Everything below is ours, not upstream's:
   stable you have (`kfxversion.cpp`): every stable is promoted from the alpha line, so right after a promotion
   the newest alpha is behind it, and the team's rule (offer the other channel's release whenever the channel
   differs) offered 1.4.0.6013-alpha to 1.4.0.6062. Switching back to stable is still offered either way.
+- **The AUR copy is offered its update too** (`packagedupdate.h`, `packagedupdate.cpp`) — pacman owns an
+  AUR install's files, so the launcher's own updater must not touch them, and the launcher used to say only
+  "update it with `yay -Syu`", without saying whether there was anything to update, and nothing at all on its
+  own checks. It now compares the version pacman has installed with the one the AUR offers (pacman's own
+  `vercmp`, so a rebuild for a new Arch library counts), says *KeeperFX 1.4.0.N is available* as on any other
+  install, and **Update with yay** opens a terminal running `yay -Syu` (or `paru -Syu`), where you type your own
+  password: the launcher never runs anything as root. Play waits while pacman installs, and asks first while
+  the update is still downloading. Once pacman has the new version the launcher offers to restart on it,
+  through the package's own `keeperfx-tux-launcher`, after the game if one is running. **Not now** is
+  remembered for that version, so the check at start does not ask again until a newer one is out; a check you
+  ask for (the update button, the version label) always asks, and lets you open a new terminal if you closed
+  the first one. With no AUR helper or no terminal it knows
+  (konsole, GNOME Console, Ptyxis, GNOME Terminal, Xfce Terminal, kitty, Alacritty, foot, WezTerm, Ghostty,
+  xterm, or whatever `$TERMINAL` and `xdg-terminal-exec` name), it says what to run instead.
 - **Crash reports come to us, and nothing is sent anywhere** (`crashdialog.cpp`, `crashcontext.cpp`) — the
   team's dialog uploads the report (description, contact details, `keeperfx.cfg`, `keeperfx.log`, a save, and
   since their #69 the game's exit code, the replay of the crashed game and a crash dump) to keeperfx.net. This
