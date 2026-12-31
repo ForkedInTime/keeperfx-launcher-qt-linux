@@ -44,6 +44,17 @@ static const InstalledEntry *find(const QVector<InstalledEntry> &all, const QStr
 	return nullptr;
 }
 
+// Entries of any kind with this name: a record's stray entry may be listed as a
+// Campaign or as a Map, depending on where its files are.
+static int count_named(const QVector<InstalledEntry> &all, const QString &name)
+{
+	int n = 0;
+	for (const InstalledEntry &e : all) {
+		if (e.name == name) ++n;
+	}
+	return n;
+}
+
 static int count_kind(const QVector<InstalledEntry> &all, const QString &kind)
 {
 	int n = 0;
@@ -166,10 +177,10 @@ int main(int argc, char **argv)
 
 	{
 		const QVector<InstalledEntry> all = scanInstalled(game);
-		expect(!find(all, "Map", "The Necromancer"), "a campaign's <name>_* folders are no stray Map of their own");
-		expect(!find(all, "Map", "Ancient Keeper"),
+		expect(count_named(all, "The Necromancer") == 1, "a campaign's <name>_* folders are no stray item of their own");
+		expect(count_named(all, "Ancient Keeper") == 1,
 			"a Workshop copy of a shipped campaign is no item whose Uninstall would empty it");
-		expect(!find(all, "Map", "The Blue Campaign"), "keeporig's folders carried by another campaign are no stray Map");
+		expect(count_named(all, "The Blue Campaign") == 1, "keeporig's folders carried by another campaign are no stray item");
 		const InstalledEntry *map = find(all, "Map", "6th Haven Siege");
 		expect(map && map->relPaths == QStringList{"levels/standard/map27194.dat"},
 			"a Workshop map added to the Standard pack is still an item of its own");
@@ -220,9 +231,11 @@ int main(int argc, char **argv)
 		added.stockListVersion = kStockCampaignsVersion;
 		expect(save_install_record(g2, added), "record: a Workshop copy's additions to a shipped campaign");
 		const QVector<InstalledEntry> all = scanInstalled(g2);
-		const InstalledEntry *map = find(all, "Map", "Ancient Keeper (Workshop)");
-		expect(map && map->relPaths == QStringList{"campgns/ancntkpr_eng/speech01.wav"},
+		const InstalledEntry *copy = find(all, "Campaign", "Ancient Keeper (Workshop)");
+		expect(copy && copy->relPaths == QStringList{"campgns/ancntkpr_eng/speech01.wav"},
 			"what a new install added inside a shipped campaign is listed, and only that");
+		expect(copy && !copy->stock, "as a campaign from the Workshop, not as a map");
+		expect(!find(all, "Map", "Ancient Keeper (Workshop)"), "and not also as a map");
 		const InstalledEntry *stock = find(all, "Campaign", "Ancient Keeper");
 		expect(stock && stock->stock, "and the shipped campaign is still listed as stock");
 	}
@@ -235,7 +248,7 @@ int main(int argc, char **argv)
 		older.files = {"campgns/ancntkpr/map00001.dat"};
 		older.stockListVersion = kStockCampaignsVersion + 1; // any other version
 		expect(save_install_record(g2, older), "record: made against another stock list");
-		expect(!find(scanInstalled(g2), "Map", "Before the list grew"),
+		expect(count_named(scanInstalled(g2), "Before the list grew") == 0,
 			"a record made against another stock list names no shipped campaign's files as its own");
 	}
 	{
