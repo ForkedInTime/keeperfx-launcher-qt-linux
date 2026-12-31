@@ -54,6 +54,7 @@ const QMap<QString, QString> KfxVersion::versionFunctionaltyMap = {
     // -vidsmooth does nothing from the 2026-11-05 upstream sync on (6151): the engine only
     // logs that the parameter no longer works, so "Smoothen edges" is hidden there.
     {"vidsmooth_ignored", "1.4.0.6151"},
+    {"new_display_mode", "1.4.0.6360"},        // DISPLAY_MODE + RESOLUTION, 2026-12-28 sync
     {"matchmaking_server", "1.4.0.5339"},
     {"multiplayer_port", "1.4.0.5350"},
 
@@ -427,8 +428,13 @@ std::optional<QMap<QString, QString>> KfxVersion::getGameFileMap(KfxVersion::Rel
 
 bool KfxVersion::hasFunctionality(QString functionalityString)
 {
+    return hasFunctionality(functionalityString, currentVersion.version);
+}
+
+bool KfxVersion::hasFunctionality(QString functionalityString, const QString &version)
+{
     // Get version parts
-    QStringList version1Parts = currentVersion.version.split(".");
+    QStringList version1Parts = version.split(".");
     QStringList version2Parts = versionFunctionaltyMap.value(functionalityString).split(".");
 
     // Normalize version parts to equal sizes

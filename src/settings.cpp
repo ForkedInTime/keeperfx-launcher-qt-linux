@@ -8,6 +8,7 @@
 #include <QWidget>
 #include <QWindow>
 
+#include "displaymode.h"
 #include "kfxversion.h"
 #include "settingscfgformat.h"
 
@@ -125,6 +126,8 @@ QMap<QString, QString> Settings::engineDefaultKfxSettingsMap = {
     {"NEUTRAL_FLASH_RATE", "1"},
     {"MULTIPLAYER_PORT", "5556"},
     {"API_PORT", "5599"},
+    {"DISPLAY_MODE", "BORDERLESS"},          // DisplaySettings.cpp: kind = DWK_Borderless
+    {"RESOLUTION", "DESKTOP"},               // DisplaySettings.cpp: an empty list is the desktop's size
 };
 
 QVariant Settings::getKfxSetting(QAnyStringView key)
@@ -214,6 +217,9 @@ void Settings::load()
         kfxSettings = new QSettings(settingsCfgFormat, QSettings::UserScope, "keeperfx", "keeperfx");
         launcherSettings = new QSettings(settingsCfgFormat, QSettings::UserScope, "keeperfx", "launcher");
 
+        // INGAME_RES into DISPLAY_MODE and RESOLUTION first: the defaults have both
+        migrateDisplaySettings();
+
         // Load default settings from config file in application directory
         // This is only done when we use config files in the appdata
         // Otherwise this file would be the one where we update our own settings
@@ -223,6 +229,9 @@ void Settings::load()
 
         kfxSettings = new QSettings(QCoreApplication::applicationDirPath() + "/keeperfx.cfg", settingsCfgFormat);
         launcherSettings = new QSettings(QCoreApplication::applicationDirPath() + "/keeperfx-launcher-qt.cfg", settingsCfgFormat);
+
+        // INGAME_RES into DISPLAY_MODE and RESOLUTION first: the defaults have both
+        migrateDisplaySettings();
     }
 
     // Copy missing alpha settings from the '_keeperfx.cfg' file
@@ -263,6 +272,27 @@ void Settings::copyMissingSettings(QSettings *fromSettingsFile, QSettings *toSet
             toSettingsFile->setValue(key, value);
             qDebug() << "Copied setting:" << key << "=" << value.toString();
         }
+    }
+}
+
+// From the engine with DISPLAY_MODE and RESOLUTION on, INGAME_RES and FRONTEND_RES are gone. The engine
+// still reads INGAME_RES while neither new key is set, but the release's defaults have both, so copying
+// them in would silently replace the player's own INGAME_RES with the defaults' display mode and sizes.
+// This writes the player's INGAME_RES into the new keys first, as the engine reads it (displaymode.h).
+void Settings::migrateDisplaySettings()
+{
+    // The engine in the game's folder now: at the launcher's start no version is loaded yet, and right
+    // after an update the loaded one is the version before it
+    const QString installed = KfxVersion::getVersionFromString(KfxVersion::getVersionStringFromAppDir()).version;
+    if (KfxVersion::hasFunctionality("new_display_mode", installed) == false) {
+        return;
+    }
+
+    const QString ingameRes = kfxSettings->value("INGAME_RES").toString();
+    if (DisplayMode::migrate(*kfxSettings)) {
+        qInfo() << "INGAME_RES" << ingameRes << "replaced by DISPLAY_MODE"
+                << kfxSettings->value("DISPLAY_MODE").toString() << "and RESOLUTION"
+                << kfxSettings->value("RESOLUTION").toString();
     }
 }
 

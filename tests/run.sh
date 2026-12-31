@@ -83,6 +83,15 @@ g++ -std=c++17 -fPIC -Wall -Wextra -I"$ROOT_DIR/src" \
 	$(pkg-config --libs Qt6Core)
 "$ROOT_DIR/bin/test_cfgmerge"
 
+# keeperfx.cfg's DISPLAY_MODE and RESOLUTION: INGAME_RES read as the engine reads it, and moved into
+# them by the real Settings::load() before the release's defaults are copied in (Qt, no window).
+g++ -std=c++17 -fPIC -Wall -Wextra -I"$ROOT_DIR/src" \
+	$(pkg-config --cflags Qt6Core Qt6Gui Qt6Widgets Qt6Network) \
+	-o "$ROOT_DIR/bin/test_displaymode" "$ROOT_DIR/tests/test_displaymode.cpp" \
+	"$ROOT_DIR/src/settings.cpp" "$ROOT_DIR/src/settingscfgformat.cpp" "$ROOT_DIR/src/kfxversion.cpp" \
+	$(pkg-config --libs Qt6Core Qt6Gui Qt6Widgets Qt6Network) -lLIEF
+"$ROOT_DIR/bin/test_displaymode"
+
 # Which replays the replays dialog lists, and the path it passes to -packetload (pure, QtCore only).
 g++ -std=c++17 -fPIC -Wall -Wextra -I"$ROOT_DIR/src" \
 	$(pkg-config --cflags Qt6Core) \

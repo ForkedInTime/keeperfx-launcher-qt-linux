@@ -40,6 +40,7 @@ private:
     static QSettings *kfxSettings;
     static QSettings *launcherSettings;
 
+    static void migrateDisplaySettings();
     static void copyMissingSettings(QSettings *fromSettingsFile, QSettings *toSettingsFile);
     static void copyMissingDefaultSettings();
     static void copyMissingAlphaSettings();
