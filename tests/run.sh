@@ -133,3 +133,12 @@ if [ -n "$LAUNCHER_BUILD_DIR" ]; then
 else
 	echo "test_settingsfit skipped (set LAUNCHER_BUILD_DIR to a CMake build folder to run it)"
 fi
+
+# The real Settings window's display settings: what it shows, and what Save writes to keeperfx.cfg on
+# the stable engine and on the one with DISPLAY_MODE (built the same way).
+if [ -n "$LAUNCHER_BUILD_DIR" ]; then
+	cmake --build "$LAUNCHER_BUILD_DIR" --target test_settingssave
+	"$LAUNCHER_BUILD_DIR/test_settingssave"
+else
+	echo "test_settingssave skipped (set LAUNCHER_BUILD_DIR to a CMake build folder to run it)"
+fi

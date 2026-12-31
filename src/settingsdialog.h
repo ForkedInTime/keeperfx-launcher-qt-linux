@@ -50,6 +50,7 @@ private:
 
     void showCustomResolutionDialog(QComboBox *sourceCombo);
     void addCustomResolution(int width, int height, QComboBox *sourceCombo);
+    void updateResolutionRows();
 
     void switchContainerLayout(QWidget *container, bool useHorizontal);
     void updateResponsiveLayouts();
