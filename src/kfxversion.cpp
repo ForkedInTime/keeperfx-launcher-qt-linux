@@ -152,13 +152,9 @@ QString KfxVersion::getVersionStringFromAppDir()
     // Windows PE ProductVersion, and a "keeperfx.exe" here may just be a symlink to
     // the native binary (created so Unearth's "Save & Play" can find the game),
     // which LIEF cannot parse. Reading version.txt first avoids that trap.
-    QFile verFile(appDir + "/version.txt");
-    if (verFile.exists() && verFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QString v = QString::fromUtf8(verFile.readAll()).trimmed();
-        verFile.close();
-        if (v.isEmpty() == false) {
-            return v;
-        }
+    const QString v = getVersionStringFromVersionTxt();
+    if (v.isEmpty() == false) {
+        return v;
     }
 
     // Native binary present but no version.txt: assume the current alpha line.
@@ -168,6 +164,15 @@ QString KfxVersion::getVersionStringFromAppDir()
 
     // Otherwise (real Windows build): read the PE ProductVersion from keeperfx.exe.
     return KfxVersion::getVersionString(QFile(appDir + "/keeperfx.exe"));
+}
+
+QString KfxVersion::getVersionStringFromVersionTxt()
+{
+    QFile verFile(QCoreApplication::applicationDirPath() + "/version.txt");
+    if (verFile.exists() && verFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return QString::fromUtf8(verFile.readAll()).trimmed();
+    }
+    return QString();
 }
 
 KfxVersion::VersionInfo KfxVersion::getVersionFromString(QString versionString)

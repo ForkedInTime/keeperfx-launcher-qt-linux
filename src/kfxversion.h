@@ -47,6 +47,8 @@ public:
 
     static QString getVersionString(const QFile& binary);
     static QString getVersionStringFromAppDir();
+    // version.txt next to the launcher only (empty without one), with no guess from the binaries
+    static QString getVersionStringFromVersionTxt();
     static VersionInfo getVersionFromString(QString versionString);
 
     static bool loadCurrentVersion();
