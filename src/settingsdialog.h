@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QStringList>
 
 #include "popupsignalcombobox.h"
 
@@ -51,6 +52,7 @@ private:
     void showCustomResolutionDialog(QComboBox *sourceCombo);
     void addCustomResolution(int width, int height, QComboBox *sourceCombo);
     void updateResolutionRows();
+    QStringList resolutionsPastRows; // RESOLUTION's sizes after the three rows'
 
     void switchContainerLayout(QWidget *container, bool useHorizontal);
     void updateResponsiveLayouts();

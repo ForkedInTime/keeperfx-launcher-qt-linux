@@ -72,6 +72,13 @@ void checkWindow(QWidget *window, bool newDisplayMode, const QString &where)
            QString("%1, engine %2: the menu, movie and failsafe sizes %3").arg(where, engine, newDisplayMode ? "are gone" : "are there"));
     expect(shown(window, "comboBoxResolution1") && shown(window, "comboBoxResolution3"),
            QString("%1, engine %2: the views' sizes are there").arg(where, engine));
+    const bool canLeaveOut = child<QComboBox>(window, "comboBoxResolution1")->findData("NONE") == -1
+                             && child<QComboBox>(window, "comboBoxResolution2")->findData("NONE") != -1
+                             && child<QComboBox>(window, "comboBoxResolution3")->findData("NONE") != -1;
+    const bool cannotLeaveOut = child<QComboBox>(window, "comboBoxResolution2")->findData("NONE") == -1
+                                && child<QComboBox>(window, "comboBoxResolution3")->findData("NONE") == -1;
+    expect(newDisplayMode ? canLeaveOut : cannotLeaveOut,
+           QString("%1, engine %2: the second and third size %3 None").arg(where, engine, newDisplayMode ? "can be" : "cannot be"));
 }
 
 int runOne(int argc, char **argv)
@@ -83,6 +90,11 @@ int runOne(int argc, char **argv)
 
     Settings::load();
     KfxVersion::loadCurrentVersion();
+    if (argc > 2 && QString(argv[2]) == "inject") {
+        // Lines Settings::load() would have removed on this engine, there when the window opens
+        Settings::setKfxSetting("INGAME_RES", "1280x800w32");
+        Settings::setKfxSetting("FRONTEND_RES", "640x480w32 DESKTOP DESKTOP");
+    }
     const bool newDisplayMode = KfxVersion::hasFunctionality("new_display_mode");
 
     SettingsDialog dialog;
@@ -157,8 +169,9 @@ void write(const QString &path, const QByteArray &text)
     }
 }
 
-// keeperfx.cfg after the window is opened on this engine and saved (`pick`: the display mode chosen first)
-QString afterSave(const char *engine, const char *cfg, const char *pick = "")
+// keeperfx.cfg after the window is opened on this engine and saved (`pick`: the display mode chosen
+// first; `inject`: INGAME_RES and FRONTEND_RES put back after Settings::load(), before the window opens)
+QString afterSave(const char *engine, const char *cfg, const char *pick = "", bool inject = false)
 {
     QTemporaryDir dir;
     const QString copy = dir.filePath("test_settingssave");
@@ -179,7 +192,7 @@ QString afterSave(const char *engine, const char *cfg, const char *pick = "")
     env.remove("QT_SCALE_FACTOR");
     run.setProcessEnvironment(env);
     run.setProcessChannelMode(QProcess::ForwardedOutputChannel);
-    run.start(copy, {QString::fromUtf8(pick)});
+    run.start(copy, {QString::fromUtf8(pick), inject ? "inject" : ""});
     run.waitForFinished(120000);
     if (run.exitStatus() != QProcess::NormalExit || run.exitCode() != 0) {
         ++g_failures;
@@ -218,13 +231,40 @@ int main(int argc, char **argv)
                "Save writes the INGAME_RES and FRONTEND_RES it read");
         expect(valueIn(cfg, "DISPLAY_MODE").isNull() && valueIn(cfg, "RESOLUTION").isNull(), "and no DISPLAY_MODE or RESOLUTION");
     }
+    {
+        const QString cfg = afterSave("1.4.0.6332", (QByteArray(playersCfg) + "DISPLAY_MODE=FULLSCREEN\nRESOLUTION=1920x1080\n").constData());
+        expect(valueIn(cfg, "INGAME_RES") == "1280x800w32 1024x768x32 DESKTOP_FULL"
+                   && valueIn(cfg, "FRONTEND_RES") == "640x480x32 800x600w32 DESKTOP"
+                   && valueIn(cfg, "DISPLAY_MODE").isNull() && valueIn(cfg, "RESOLUTION").isNull(),
+               "with DISPLAY_MODE and RESOLUTION left over beside them, Save writes the same and removes those");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6332", "INSTALL_PATH=./\nDISPLAY_MODE=WINDOWED\nRESOLUTION=1280x800\nSCREENSHOT=PNG\n");
+        // This window has always saved all three rows of INGAME_RES, the ones not in it as they first show
+        expect(valueIn(cfg, "INGAME_RES") == "1280x800w32 1024x768x32 1024x768x32"
+                   && valueIn(cfg, "FRONTEND_RES") == "640x480w32 1280x800w32 1280x800w32"
+                   && valueIn(cfg, "DISPLAY_MODE").isNull() && valueIn(cfg, "RESOLUTION").isNull(),
+               "gone back from WINDOWED 1280x800: the window shows and saves a 1280x800 window first, menus in it");
+    }
 
     std::printf("the 1.4.0.6360 engine, with DISPLAY_MODE and RESOLUTION\n");
     {
         const QString cfg = afterSave("1.4.0.6360 alpha", playersCfg);
-        expect(valueIn(cfg, "DISPLAY_MODE") == "WINDOWED" && valueIn(cfg, "RESOLUTION").startsWith("1280x800 1024x768 DESKTOP"),
+        expect(valueIn(cfg, "DISPLAY_MODE") == "WINDOWED" && valueIn(cfg, "RESOLUTION") == "1280x800 1024x768 DESKTOP",
                "the player's INGAME_RES is shown and saved as DISPLAY_MODE=WINDOWED, RESOLUTION=1280x800 1024x768 DESKTOP");
         expect(valueIn(cfg, "INGAME_RES").isNull() && valueIn(cfg, "FRONTEND_RES").isNull(), "and no INGAME_RES or FRONTEND_RES");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6360 alpha", "INSTALL_PATH=./\nDISPLAY_MODE=WINDOWED\nRESOLUTION=1280x800\n", "", true);
+        expect(valueIn(cfg, "DISPLAY_MODE") == "WINDOWED" && valueIn(cfg, "RESOLUTION") == "1280x800"
+                   && valueIn(cfg, "INGAME_RES").isNull() && valueIn(cfg, "FRONTEND_RES").isNull(),
+               "Save itself removes an INGAME_RES and FRONTEND_RES that are there when the window opens");
+    }
+    {
+        const char *windowed = "INSTALL_PATH=./\nDISPLAY_MODE=WINDOWED\nRESOLUTION=1280x800\n";
+        const QString cfg = afterSave("1.4.0.6360 alpha", windowed);
+        expect(valueIn(cfg, "DISPLAY_MODE") == "WINDOWED" && valueIn(cfg, "RESOLUTION") == "1280x800",
+               "RESOLUTION=1280x800 opened and saved stays 1280x800: the rows left at None add no size");
     }
     {
         const QString cfg = afterSave("1.4.0.6360 alpha",
@@ -233,13 +273,29 @@ int main(int argc, char **argv)
                "as the engine reads them: DISPLAY_MODE in any case, a size it skips (1366X768) skipped, a custom size kept");
     }
     {
+        const QString cfg = afterSave("1.4.0.6360 alpha",
+            "INSTALL_PATH=./\nDISPLAY_MODE=WINDOWED\nRESOLUTION=1280x800 1024x768 800x600 640x480 DESKTOP\n");
+        expect(valueIn(cfg, "RESOLUTION") == "1280x800 1024x768 800x600 640x480 DESKTOP",
+               "sizes past the window's three rows are kept, in order");
+    }
+    {
         const QString cfg = afterSave("1.4.0.6360 alpha", "INSTALL_PATH=./\nDISPLAY_MODE=WINDOWED\nRESOLUTION=1280x800\n", "SPAN_ALL");
-        expect(valueIn(cfg, "DISPLAY_MODE") == "SPAN_ALL" && valueIn(cfg, "RESOLUTION").startsWith("1280x800"),
+        expect(valueIn(cfg, "DISPLAY_MODE") == "SPAN_ALL" && valueIn(cfg, "RESOLUTION") == "1280x800",
                "a display mode chosen in the window is saved, the sizes kept for when it is windowed again");
     }
     {
+        const QString cfg = afterSave("1.4.0.6360 alpha", "INSTALL_PATH=./\nRESOLUTION=1280x800\n");
+        expect(valueIn(cfg, "DISPLAY_MODE") == "BORDERLESS" && valueIn(cfg, "RESOLUTION") == "1280x800",
+               "RESOLUTION without DISPLAY_MODE: shown and saved as the engine has it, borderless");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6360 alpha", "INSTALL_PATH=./\nDISPLAY_MODE=WINDOWED\nRESOLUTION=\n");
+        expect(valueIn(cfg, "DISPLAY_MODE") == "WINDOWED" && valueIn(cfg, "RESOLUTION") == "DESKTOP",
+               "an empty RESOLUTION= line, which the engine reads as the desktop's size, is shown and saved as DESKTOP");
+    }
+    {
         const QString cfg = afterSave("1.4.0.6360 alpha", "INSTALL_PATH=./\nSCREENSHOT=PNG\n");
-        expect(valueIn(cfg, "DISPLAY_MODE") == "BORDERLESS" && valueIn(cfg, "RESOLUTION").startsWith("DESKTOP"),
+        expect(valueIn(cfg, "DISPLAY_MODE") == "BORDERLESS" && valueIn(cfg, "RESOLUTION") == "DESKTOP",
                "a keeperfx.cfg with no display settings at all: what the engine uses then, borderless at the desktop's size");
     }
 

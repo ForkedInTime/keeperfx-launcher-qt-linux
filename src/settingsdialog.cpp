@@ -441,6 +441,11 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         for (QWidget *widget : ui->resolutionFrame2->findChildren<QWidget *>()) {
             widget->setVisible(false);
         }
+
+        // RESOLUTION is as long as the player makes it: the second and third size can be left out
+        for (QComboBox *resolutionComboBox : {ui->comboBoxResolution2, ui->comboBoxResolution3}) {
+            resolutionComboBox->insertItem(0, tr("None", "Resolution Dropdown"), "NONE");
+        }
     } else {
         SettingsFit::hideRow(ui->comboBoxDisplayModeNew);
     }
@@ -743,10 +748,18 @@ void SettingsDialog::loadSettings()
         ui->comboBoxDisplayModeNew->setCurrentIndex(ui->comboBoxDisplayModeNew->findData(displayMode));
         updateResolutionRows();
 
+        // A row for each of the first three sizes, None for the rows past the last; more sizes than
+        // rows are kept as they are for Save
         const QStringList sizes = DisplayMode::resolutionList(Settings::getKfxSetting("RESOLUTION").toString());
         const QList<QComboBox *> resolutionComboBoxes = {ui->comboBoxResolution1, ui->comboBoxResolution2, ui->comboBoxResolution3};
-        for (int i = 0; i < resolutionComboBoxes.size() && i < sizes.size(); i++) {
+        resolutionsPastRows = sizes.mid(resolutionComboBoxes.size());
+        for (int i = 0; i < resolutionComboBoxes.size(); i++) {
             QComboBox *resolutionComboBox = resolutionComboBoxes[i];
+            if (i >= sizes.size()) {
+                resolutionComboBox->setCurrentIndex(resolutionComboBox->findData(QString("NONE")));
+                resolutionComboBox->setProperty("previousIndex", resolutionComboBox->currentIndex());
+                continue;
+            }
             const QString res = sizes[i] == "DESKTOP" ? QString("MATCH_DESKTOP") : sizes[i];
 
             // Add missing custom resolutions
@@ -1219,7 +1232,8 @@ void SettingsDialog::saveSettings()
 
         Settings::setKfxSetting("DISPLAY_MODE", ui->comboBoxDisplayModeNew->currentData().toString());
 
-        // Save the in-game resolutions
+        // Save the in-game resolutions: the rows' sizes, but not a row left at None, then any sizes
+        // past the rows as they were
         QStringList resolutionStrings;
         for (QComboBox *resolutionComboBox : {ui->comboBoxResolution1, ui->comboBoxResolution2, ui->comboBoxResolution3}) {
             const QString res = resolutionComboBox->currentData().toString();
@@ -1230,6 +1244,7 @@ void SettingsDialog::saveSettings()
                 resolutionStrings += size;
             }
         }
+        resolutionStrings += resolutionsPastRows;
         if (resolutionStrings.isEmpty()) {
             resolutionStrings += "DESKTOP";
         }
@@ -1281,6 +1296,11 @@ void SettingsDialog::saveSettings()
             }
         }
         Settings::setKfxSetting("INGAME_RES", resolutionString);
+
+        // This engine does not read DISPLAY_MODE or RESOLUTION. Left over from the engine that does,
+        // they would win over the INGAME_RES saved here once that engine is back.
+        Settings::removeKfxSetting("DISPLAY_MODE");
+        Settings::removeKfxSetting("RESOLUTION");
 
         // Save the front end resolutions
         resolutionString = "";
