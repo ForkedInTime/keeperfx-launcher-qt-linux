@@ -126,6 +126,11 @@ int runOne(int argc, char **argv)
         expect(child<QComboBox>(&dialog, "comboBoxResolution1")->isEnabled() == sized
                    && child<QLabel>(&dialog, "labelResolution")->isEnabled() == sized,
                QString("the views' sizes can be chosen %1 %2").arg(sized ? "for" : "not for", current));
+    } else if (!pick.isEmpty()) {
+        // On the engine before DISPLAY_MODE, `pick` is a size for the first in-game row
+        auto *row = child<QComboBox>(&dialog, "comboBoxResolution1");
+        row->setCurrentIndex(row->findData(pick));
+        expect(row->currentData().toString() == pick, "the first in-game row can be changed to " + pick);
     }
 
     // Save, as the button does. A message box (none is expected) would wait for a click forever.
@@ -240,11 +245,30 @@ int main(int argc, char **argv)
     }
     {
         const QString cfg = afterSave("1.4.0.6332", "INSTALL_PATH=./\nDISPLAY_MODE=WINDOWED\nRESOLUTION=1280x800\nSCREENSHOT=PNG\n");
-        // This window has always saved all three rows of INGAME_RES, the ones not in it as they first show
-        expect(valueIn(cfg, "INGAME_RES") == "1280x800w32 1024x768x32 1024x768x32"
+        // The rows left as they show, Save keeps the one entry going back wrote; it used to add the other
+        // two rows as they first show (1024x768 fullscreen), sizes the player never chose
+        expect(valueIn(cfg, "INGAME_RES") == "1280x800w32"
                    && valueIn(cfg, "FRONTEND_RES") == "640x480w32 1280x800w32 1280x800w32"
                    && valueIn(cfg, "DISPLAY_MODE").isNull() && valueIn(cfg, "RESOLUTION").isNull(),
                "gone back from WINDOWED 1280x800: the window shows and saves a 1280x800 window first, menus in it");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6332", "INSTALL_PATH=./\nDISPLAY_MODE=SPAN_ALL\nRESOLUTION=1280x800\n");
+        // No row shows ALL, so the rows as they first show are not what the player chose
+        expect(valueIn(cfg, "INGAME_RES") == "ALL" && valueIn(cfg, "FRONTEND_RES") == "640x480w32 ALL ALL",
+               "gone back from SPAN_ALL: Save keeps INGAME_RES=ALL and the menus' ALL, which no row shows");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6332", "INSTALL_PATH=./\nINGAME_RES=1280x800w32 1024x768w32 800x600w32 640x480w32\n"
+                                                    "FRONTEND_RES=640x480w32 800x600w32 1024x768w32\n");
+        expect(valueIn(cfg, "INGAME_RES") == "1280x800w32 1024x768w32 800x600w32 640x480w32",
+               "Save keeps a fourth INGAME_RES entry, past the three rows");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6332", "INSTALL_PATH=./\nDISPLAY_MODE=SPAN_ALL\nRESOLUTION=1280x800\n", "1280x800");
+        expect(valueIn(cfg, "INGAME_RES").startsWith("1280x800") && valueIn(cfg, "INGAME_RES") != "ALL"
+                   && valueIn(cfg, "FRONTEND_RES") == "640x480w32 ALL ALL",
+               "a row the player changes is saved as the rows; the menus' line, left alone, stays");
     }
 
     std::printf("the 1.4.0.6360 engine, with DISPLAY_MODE and RESOLUTION\n");

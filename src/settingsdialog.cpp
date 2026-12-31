@@ -923,6 +923,14 @@ void SettingsDialog::loadSettings()
 
             resolutionIndex++;
         }
+
+        // The rows cannot show every entry these engines read: ALL (one window across every monitor,
+        // which going back from an engine with DISPLAY_MODE writes for SPAN_ALL), more than three, or a
+        // word written by hand. So Save writes a line back as it was unless the player changes its rows.
+        legacyIngameRes = Settings::getKfxSetting("INGAME_RES").toString().trimmed();
+        legacyIngameResRows = legacyResolutionsFromRows(false);
+        legacyFrontendRes = Settings::getKfxSetting("FRONTEND_RES").toString().trimmed();
+        legacyFrontendResRows = legacyResolutionsFromRows(true);
     }
 
     ui->lineEditCreatureFlowerSize->setText(Settings::getKfxSetting("CREATURE_STATUS_SIZE").toString());
@@ -1152,6 +1160,32 @@ void SettingsDialog::loadSettings()
     ui->comboBoxUiScale->setCurrentIndex(uiScaleIndex >= 0 ? uiScaleIndex : 0);
 }
 
+
+// INGAME_RES (or, with frontend, FRONTEND_RES) as the three rows set it, for an engine without DISPLAY_MODE:
+// DESKTOP or DESKTOP_FULL for the desktop's size, otherwise the size and w32 (windowed) or x32 (fullscreen)
+QString SettingsDialog::legacyResolutionsFromRows(bool frontend) const
+{
+    const QComboBox *const resolutionComboBoxes[3] = {
+        frontend ? ui->comboBoxResolution1_2 : ui->comboBoxResolution1,
+        frontend ? ui->comboBoxResolution2_2 : ui->comboBoxResolution2,
+        frontend ? ui->comboBoxResolution3_2 : ui->comboBoxResolution3};
+    const QComboBox *const displayModeComboBoxes[3] = {
+        frontend ? ui->comboBoxDisplayMode1_2 : ui->comboBoxDisplayMode1,
+        frontend ? ui->comboBoxDisplayMode2_2 : ui->comboBoxDisplayMode2,
+        frontend ? ui->comboBoxDisplayMode3_2 : ui->comboBoxDisplayMode3};
+    QStringList entries;
+    for (int i = 0; i < 3; i++) {
+        const QString res = resolutionComboBoxes[i]->currentData().toString();
+        const QString mode = displayModeComboBoxes[i]->currentData().toString();
+        if (res == "MATCH_DESKTOP") {
+            entries += (mode == "x32") ? QStringLiteral("DESKTOP_FULL") : QStringLiteral("DESKTOP");
+        } else {
+            entries += res + mode;
+        }
+    }
+    return entries.join(QLatin1Char(' '));
+}
+
 void SettingsDialog::saveSettings()
 {
     // Refuse combinations the engine cannot run with, before anything is written
@@ -1256,44 +1290,10 @@ void SettingsDialog::saveSettings()
 
     } else {
 
-        // Save the in-game resolutions
-        QString resolutionString = "";
-        for (int i = 0; i < 3; i++) {
-            // Get vars
-            QString res, mode;
-            switch (i) {
-            case 0:
-                res = ui->comboBoxResolution1->currentData().toString();
-                mode = ui->comboBoxDisplayMode1->currentData().toString();
-                break;
-            case 1:
-                res = ui->comboBoxResolution2->currentData().toString();
-                mode = ui->comboBoxDisplayMode2->currentData().toString();
-                break;
-            case 2:
-                res = ui->comboBoxResolution3->currentData().toString();
-                mode = ui->comboBoxDisplayMode3->currentData().toString();
-                break;
-            }
-
-            // Check if user wants to match their desktop size
-            if (res == "MATCH_DESKTOP") {
-                resolutionString += "DESKTOP";
-
-                // Check for fullscreen
-                if (mode == "x32") {
-                    resolutionString += "_FULL";
-                }
-            } else {
-                // Add absolute resoltion size
-                resolutionString += res;
-                resolutionString += mode;
-            }
-
-            // Add spaces in between
-            if (i != 2) {
-                resolutionString += " ";
-            }
+        // Save the in-game resolutions: the rows, or the line as it was if the player left them as they were
+        QString resolutionString = legacyResolutionsFromRows(false);
+        if (!legacyIngameRes.isEmpty() && resolutionString == legacyIngameResRows) {
+            resolutionString = legacyIngameRes;
         }
         Settings::setKfxSetting("INGAME_RES", resolutionString);
 
@@ -1303,43 +1303,9 @@ void SettingsDialog::saveSettings()
         Settings::removeKfxSetting("RESOLUTION");
 
         // Save the front end resolutions
-        resolutionString = "";
-        for (int i = 0; i < 3; i++) {
-            // Get vars
-            QString res, mode;
-            switch (i) {
-            case 0:
-                res = ui->comboBoxResolution1_2->currentData().toString();
-                mode = ui->comboBoxDisplayMode1_2->currentData().toString();
-                break;
-            case 1:
-                res = ui->comboBoxResolution2_2->currentData().toString();
-                mode = ui->comboBoxDisplayMode2_2->currentData().toString();
-                break;
-            case 2:
-                res = ui->comboBoxResolution3_2->currentData().toString();
-                mode = ui->comboBoxDisplayMode3_2->currentData().toString();
-                break;
-            }
-
-            // Check if user wants to match their desktop size
-            if (res == "MATCH_DESKTOP") {
-                resolutionString += "DESKTOP";
-
-                // Check for fullscreen
-                if (mode == "x32") {
-                    resolutionString += "_FULL";
-                }
-            } else {
-                // Add absolute resoltion size
-                resolutionString += res;
-                resolutionString += mode;
-            }
-
-            // Add spaces in between
-            if (i != 2) {
-                resolutionString += " ";
-            }
+        resolutionString = legacyResolutionsFromRows(true);
+        if (!legacyFrontendRes.isEmpty() && resolutionString == legacyFrontendResRows) {
+            resolutionString = legacyFrontendRes;
         }
         Settings::setKfxSetting("FRONTEND_RES", resolutionString);
     }

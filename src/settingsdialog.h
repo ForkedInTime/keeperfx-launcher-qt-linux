@@ -27,6 +27,7 @@ private slots:
     void on_pushButtonShowLauncherParams_clicked();
 
 private:
+    QString legacyResolutionsFromRows(bool frontend) const;
     Ui::SettingsDialog *ui;
 
     bool settingHasChanged = false;
@@ -53,6 +54,10 @@ private:
     void addCustomResolution(int width, int height, QComboBox *sourceCombo);
     void updateResolutionRows();
     QStringList resolutionsPastRows; // RESOLUTION's sizes after the three rows'
+    QString legacyIngameRes;         // INGAME_RES as loaded, on an engine without DISPLAY_MODE
+    QString legacyIngameResRows;     // what Save makes of the rows as loaded
+    QString legacyFrontendRes;       // FRONTEND_RES as loaded
+    QString legacyFrontendResRows;
 
     void switchContainerLayout(QWidget *container, bool useHorizontal);
     void updateResponsiveLayouts();
