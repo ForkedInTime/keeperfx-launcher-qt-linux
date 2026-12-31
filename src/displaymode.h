@@ -79,11 +79,11 @@ namespace DisplayMode {
     }
 
     // One INGAME_RES entry as the engine translates it (DisplaySettings_AddLegacyModeWord): a word
-    // starting with ALL is one window across every monitor, one starting with DESKTOP (DESKTOP_FULL
-    // too) is borderless, WxHxBPP is fullscreen and WxHwBPP windowed. RESOLUTION has no word for the
-    // sizes the engine changes before it opens the window (Display.cpp), so they are written as what
-    // it opens: a width or height of 0 is the desktop's size, and a negative one is raised to the
-    // smallest window, 320x200.
+    // starting with ALL is one window across every monitor, one starting with DESKTOP_FULL real
+    // fullscreen at the desktop's size, one starting with DESKTOP otherwise borderless, WxHxBPP is
+    // fullscreen and WxHwBPP windowed. RESOLUTION has no word for the sizes the engine changes before
+    // it opens the window (Display.cpp), so they are written as what it opens: a width or height of 0
+    // is the desktop's size, and a negative one is raised to the smallest window, 320x200.
     inline bool legacyWord(const QString &word, QString *mode, QString *size)
     {
         const QByteArray bytes = word.toUtf8();
@@ -91,6 +91,11 @@ namespace DisplayMode {
         int width = 0, height = 0, bpp = 0;
         if (strncasecmp(text, "ALL", 3) == 0) {
             *mode = QStringLiteral("SPAN_ALL");
+            *size = QStringLiteral("DESKTOP");
+            return true;
+        }
+        if (strncasecmp(text, "DESKTOP_FULL", 12) == 0) {
+            *mode = QStringLiteral("FULLSCREEN");
             *size = QStringLiteral("DESKTOP");
             return true;
         }

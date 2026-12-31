@@ -140,7 +140,12 @@ int main(int argc, char **argv)
 	// --- INGAME_RES as the engine reads it (DisplaySettings_AddLegacyModeWord) ------------------
 	std::printf("INGAME_RES\n");
 	expectTranslation("DESKTOP DESKTOP_FULL 1920x1080x32", "BORDERLESS", "DESKTOP DESKTOP 1920x1080",
-		"DESKTOP and DESKTOP_FULL are both borderless at the desktop's size; the first entry decides");
+		"DESKTOP is borderless at the desktop's size; the first entry decides, later ones are sizes");
+	expectTranslation("DESKTOP_FULL", "FULLSCREEN", "DESKTOP", "DESKTOP_FULL is real fullscreen at the desktop's size");
+	expectTranslation("DESKTOP_FULL 1920x1080x32 1280x720w32", "FULLSCREEN", "DESKTOP 1920x1080 1280x720",
+		"DESKTOP_FULL first: fullscreen, with the sizes after it");
+	expectTranslation("desktop_full_x", "FULLSCREEN", "DESKTOP", "a word starting with DESKTOP_FULL, in any case, is fullscreen");
+	expectTranslation("DESKTOP_FUL", "BORDERLESS", "DESKTOP", "DESKTOP_FUL is only DESKTOP: borderless");
 	expectTranslation("1280x800w32", "WINDOWED", "1280x800", "WxHw32 is windowed");
 	expectTranslation("1024x768x32", "FULLSCREEN", "1024x768", "WxHx32 is fullscreen");
 	expectTranslation("ALL", "SPAN_ALL", "DESKTOP", "ALL is one window across every monitor");
@@ -151,7 +156,8 @@ int main(int argc, char **argv)
 		"a word the engine does not understand is skipped and does not decide the mode");
 	expectTranslation("", nullptr, nullptr, "empty translates to nothing");
 	expectTranslation(" \t ", nullptr, nullptr, "only spaces and tabs translates to nothing");
-	expectTranslation("desktop_Full All", "BORDERLESS", "DESKTOP DESKTOP", "DESKTOP and ALL in any case");
+	expectTranslation("desktop_Full All", "FULLSCREEN", "DESKTOP DESKTOP", "DESKTOP_FULL and ALL in any case");
+	expectTranslation("all Desktop", "SPAN_ALL", "DESKTOP DESKTOP", "ALL and DESKTOP in any case");
 	expectTranslation("1280X800W32 1024x768x32", "FULLSCREEN", "1024x768",
 		"capital X or W is not understood (the engine's sscanf matches them as written)");
 	expectTranslation("1280x800W32", nullptr, nullptr, "a capital W alone translates to nothing");
