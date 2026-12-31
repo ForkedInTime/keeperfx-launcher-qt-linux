@@ -23,6 +23,7 @@
 #include <QFile>
 #include <QLabel>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QPushButton>
 #include <QStyleFactory>
 #include <QTabWidget>
@@ -127,10 +128,19 @@ int runOne(int argc, char **argv)
                    && child<QLabel>(&dialog, "labelResolution")->isEnabled() == sized,
                QString("the views' sizes can be chosen %1 %2").arg(sized ? "for" : "not for", current));
     } else if (!pick.isEmpty()) {
-        // On the engine before DISPLAY_MODE, `pick` is a size for the first in-game row
-        auto *row = child<QComboBox>(&dialog, "comboBoxResolution1");
-        row->setCurrentIndex(row->findData(pick));
-        expect(row->currentData().toString() == pick, "the first in-game row can be changed to " + pick);
+        // On the engine before DISPLAY_MODE, `pick` is what the player picks in one row's size, as a
+        // click does it (activated): "1280x800" for the first in-game row, "2:1280x800" for the second,
+        // "f2:1280x800" for the second front end row, "=" for the size the row already shows
+        QString where = pick.section(':', 0, -2);
+        const QString size = pick.section(':', -1);
+        const bool frontend = where.startsWith('f');
+        const int number = where.isEmpty() ? 1 : where.mid(frontend ? 1 : 0).toInt();
+        const QString name = QString("comboBoxResolution%1%2").arg(number).arg(frontend ? "_2" : "");
+        auto *row = child<QComboBox>(&dialog, qPrintable(name));
+        const int index = size == "=" ? row->currentIndex() : row->findData(size);
+        row->setCurrentIndex(index);
+        emit row->activated(index);
+        expect(index >= 0 && row->currentIndex() == index, "the player can pick " + pick);
     }
 
     // Save, as the button does. A message box (none is expected) would wait for a click forever.
@@ -152,6 +162,11 @@ int runOne(int argc, char **argv)
 }
 
 // --- The test: one copy per case ---------------------------------------------------------------
+
+QStringList words(const QString &value)
+{
+    return value.split(QRegularExpression(QStringLiteral("[ \t]+")), Qt::SkipEmptyParts);
+}
 
 QString valueIn(const QString &text, const QString &key)
 {
@@ -264,11 +279,34 @@ int main(int argc, char **argv)
         expect(valueIn(cfg, "INGAME_RES") == "1280x800w32 1024x768w32 800x600w32 640x480w32",
                "Save keeps a fourth INGAME_RES entry, past the three rows");
     }
+    const char *spanAll = "INSTALL_PATH=./\nDISPLAY_MODE=SPAN_ALL\nRESOLUTION=1280x800\n";
+    const char *fourEntries = "INSTALL_PATH=./\nINGAME_RES=1280x800w32 1024x768w32 800x600w32 640x480w32\n"
+                              "FRONTEND_RES=640x480w32 800x600w32 1024x768w32\n";
     {
-        const QString cfg = afterSave("1.4.0.6332", "INSTALL_PATH=./\nDISPLAY_MODE=SPAN_ALL\nRESOLUTION=1280x800\n", "1280x800");
-        expect(valueIn(cfg, "INGAME_RES").startsWith("1280x800") && valueIn(cfg, "INGAME_RES") != "ALL"
-                   && valueIn(cfg, "FRONTEND_RES") == "640x480w32 ALL ALL",
-               "a row the player changes is saved as the rows; the menus' line, left alone, stays");
+        const QString cfg = afterSave("1.4.0.6332", spanAll, "1280x800");
+        // The row showed no mode of its own for ALL, so its first, Fullscreen
+        expect(valueIn(cfg, "INGAME_RES") == "1280x800x32" && valueIn(cfg, "FRONTEND_RES") == "640x480w32 ALL ALL",
+               "gone back from SPAN_ALL, a size picked in the first row is the one entry; the menus' line stays");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6332", spanAll, "=");
+        expect(valueIn(cfg, "INGAME_RES") != "ALL" && words(valueIn(cfg, "INGAME_RES")).size() == 1,
+               "picking the size the first row already shows saves it, in place of ALL");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6332", spanAll, "f2:1280x800");
+        expect(valueIn(cfg, "INGAME_RES") == "ALL" && valueIn(cfg, "FRONTEND_RES") == "640x480w32 1280x800x32 ALL",
+               "a size picked in the second menu row changes that entry only: the third stays ALL");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6332", "INSTALL_PATH=./\nDISPLAY_MODE=WINDOWED\nRESOLUTION=1280x800\n", "1024x768");
+        expect(valueIn(cfg, "INGAME_RES") == "1024x768w32" && valueIn(cfg, "FRONTEND_RES") == "640x480w32 1280x800w32 1280x800w32",
+               "gone back from WINDOWED, a size picked in the first row is still the one entry, no rows added");
+    }
+    {
+        const QString cfg = afterSave("1.4.0.6332", fourEntries, "2:1280x800");
+        expect(valueIn(cfg, "INGAME_RES") == "1280x800w32 1280x800w32 800x600w32 640x480w32",
+               "a size picked in the second row changes that entry; the others, and the fourth, stay");
     }
 
     std::printf("the 1.4.0.6360 engine, with DISPLAY_MODE and RESOLUTION\n");

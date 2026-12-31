@@ -402,6 +402,22 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     connect(ui->comboBoxResolution2_2, &QComboBox::currentIndexChanged, this, &SettingsDialog::onResolutionChanged);
     connect(ui->comboBoxResolution3_2, &QComboBox::currentIndexChanged, this, &SettingsDialog::onResolutionChanged);
 
+    // Which rows of INGAME_RES and FRONTEND_RES the player picks something in (activated: a pick by the
+    // player, also of the entry already shown; never a change made here), for Save on an engine without
+    // DISPLAY_MODE
+    const QComboBox *const legacyRowCombos[2][3][2] = {
+        {{ui->comboBoxResolution1, ui->comboBoxDisplayMode1}, {ui->comboBoxResolution2, ui->comboBoxDisplayMode2},
+         {ui->comboBoxResolution3, ui->comboBoxDisplayMode3}},
+        {{ui->comboBoxResolution1_2, ui->comboBoxDisplayMode1_2}, {ui->comboBoxResolution2_2, ui->comboBoxDisplayMode2_2},
+         {ui->comboBoxResolution3_2, ui->comboBoxDisplayMode3_2}}};
+    for (int line = 0; line < 2; line++) {
+        for (int row = 0; row < 3; row++) {
+            for (const QComboBox *combo : legacyRowCombos[line][row]) {
+                connect(combo, &QComboBox::activated, this, [this, line, row] { legacyRowPicked[line][row] = true; });
+            }
+        }
+    }
+
     // Map: Display mode
     QMap<QString, QString> displayModesMap = {
         {tr("Fullscreen", "Display Mode Dropdown"), "x32"},
@@ -926,11 +942,9 @@ void SettingsDialog::loadSettings()
 
         // The rows cannot show every entry these engines read: ALL (one window across every monitor,
         // which going back from an engine with DISPLAY_MODE writes for SPAN_ALL), more than three, or a
-        // word written by hand. So Save writes a line back as it was unless the player changes its rows.
-        legacyIngameRes = Settings::getKfxSetting("INGAME_RES").toString().trimmed();
-        legacyIngameResRows = legacyResolutionsFromRows(false);
-        legacyFrontendRes = Settings::getKfxSetting("FRONTEND_RES").toString().trimmed();
-        legacyFrontendResRows = legacyResolutionsFromRows(true);
+        // word written by hand. So Save keeps each entry as it was unless the player picks in its row.
+        legacyIngameRes = DisplayMode::words(Settings::getKfxSetting("INGAME_RES").toString());
+        legacyFrontendRes = DisplayMode::words(Settings::getKfxSetting("FRONTEND_RES").toString());
     }
 
     ui->lineEditCreatureFlowerSize->setText(Settings::getKfxSetting("CREATURE_STATUS_SIZE").toString());
@@ -1161,9 +1175,9 @@ void SettingsDialog::loadSettings()
 }
 
 
-// INGAME_RES (or, with frontend, FRONTEND_RES) as the three rows set it, for an engine without DISPLAY_MODE:
+// One row of INGAME_RES (or, with frontend, FRONTEND_RES) as an entry for an engine without DISPLAY_MODE:
 // DESKTOP or DESKTOP_FULL for the desktop's size, otherwise the size and w32 (windowed) or x32 (fullscreen)
-QString SettingsDialog::legacyResolutionsFromRows(bool frontend) const
+QString SettingsDialog::legacyRowEntry(bool frontend, int row) const
 {
     const QComboBox *const resolutionComboBoxes[3] = {
         frontend ? ui->comboBoxResolution1_2 : ui->comboBoxResolution1,
@@ -1173,16 +1187,35 @@ QString SettingsDialog::legacyResolutionsFromRows(bool frontend) const
         frontend ? ui->comboBoxDisplayMode1_2 : ui->comboBoxDisplayMode1,
         frontend ? ui->comboBoxDisplayMode2_2 : ui->comboBoxDisplayMode2,
         frontend ? ui->comboBoxDisplayMode3_2 : ui->comboBoxDisplayMode3};
-    QStringList entries;
-    for (int i = 0; i < 3; i++) {
-        const QString res = resolutionComboBoxes[i]->currentData().toString();
-        const QString mode = displayModeComboBoxes[i]->currentData().toString();
-        if (res == "MATCH_DESKTOP") {
-            entries += (mode == "x32") ? QStringLiteral("DESKTOP_FULL") : QStringLiteral("DESKTOP");
-        } else {
-            entries += res + mode;
+    const QString res = resolutionComboBoxes[row]->currentData().toString();
+    const QString mode = displayModeComboBoxes[row]->currentData().toString();
+    if (res == "MATCH_DESKTOP") {
+        return (mode == "x32") ? QStringLiteral("DESKTOP_FULL") : QStringLiteral("DESKTOP");
+    }
+    return res + mode;
+}
+
+// The line Save writes: each entry as it was loaded unless the player picked in its row, a row's own
+// entry where the loaded line had none and a later row needs one, and the loaded entries past the
+// three rows as they were. With nothing loaded and nothing picked, the three rows as they show.
+QString SettingsDialog::legacyResolutionsToSave(bool frontend) const
+{
+    const QStringList &loaded = frontend ? legacyFrontendRes : legacyIngameRes;
+    const bool *picked = legacyRowPicked[frontend ? 1 : 0];
+    int last = -1;
+    for (int row = 0; row < 3; row++) {
+        if (picked[row] || row < loaded.size()) {
+            last = row;
         }
     }
+    if (last < 0) {
+        last = 2;
+    }
+    QStringList entries;
+    for (int row = 0; row <= last; row++) {
+        entries += (picked[row] || row >= loaded.size()) ? legacyRowEntry(frontend, row) : loaded[row];
+    }
+    entries += loaded.mid(3);
     return entries.join(QLatin1Char(' '));
 }
 
@@ -1290,11 +1323,8 @@ void SettingsDialog::saveSettings()
 
     } else {
 
-        // Save the in-game resolutions: the rows, or the line as it was if the player left them as they were
-        QString resolutionString = legacyResolutionsFromRows(false);
-        if (!legacyIngameRes.isEmpty() && resolutionString == legacyIngameResRows) {
-            resolutionString = legacyIngameRes;
-        }
+        // Save the in-game resolutions: a row the player picked in, the others as they were
+        QString resolutionString = legacyResolutionsToSave(false);
         Settings::setKfxSetting("INGAME_RES", resolutionString);
 
         // This engine does not read DISPLAY_MODE or RESOLUTION. Left over from the engine that does,
@@ -1303,10 +1333,7 @@ void SettingsDialog::saveSettings()
         Settings::removeKfxSetting("RESOLUTION");
 
         // Save the front end resolutions
-        resolutionString = legacyResolutionsFromRows(true);
-        if (!legacyFrontendRes.isEmpty() && resolutionString == legacyFrontendResRows) {
-            resolutionString = legacyFrontendRes;
-        }
+        resolutionString = legacyResolutionsToSave(true);
         Settings::setKfxSetting("FRONTEND_RES", resolutionString);
     }
 
