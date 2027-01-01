@@ -463,7 +463,7 @@ Note: This is not a percentage</string>
                <number>0</number>
               </property>
               <item>
-               <widget class="QFrame" name="frame_3">
+               <widget class="QFrame" name="resolutionFrame1">
                 <property name="frameShape">
                  <enum>QFrame::Shape::NoFrame</enum>
                 </property>
@@ -528,7 +528,7 @@ Note: This is not a percentage</string>
                </widget>
               </item>
               <item>
-               <widget class="QFrame" name="frame_4">
+               <widget class="QFrame" name="resolutionFrame2">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
                   <horstretch>0</horstretch>
@@ -659,68 +659,68 @@ Note: This is not a percentage</string>
                  <property name="bottomMargin">
                   <number>16</number>
                  </property>
-                 <item row="1" column="0">
+                 <item row="2" column="0">
                   <widget class="QLabel" name="labelDisplayMonitor">
                    <property name="text">
                     <string comment="Dropdown Title Label">Display monitor</string>
                    </property>
                   </widget>
                  </item>
-                 <item row="1" column="1">
+                 <item row="2" column="1">
                   <widget class="QComboBox" name="comboBoxDisplayMonitor"/>
                  </item>
-                 <item row="2" column="0">
+                 <item row="3" column="0">
                   <widget class="QLabel" name="labelMaxFps">
                    <property name="text">
                     <string comment="Textinput Title Label">Max. FPS (0 = unlimited)</string>
                    </property>
                   </widget>
                  </item>
-                 <item row="2" column="1">
+                 <item row="3" column="1">
                   <widget class="QLineEdit" name="lineEditMaxFps"/>
                  </item>
-                 <item row="6" column="0">
+                 <item row="7" column="0">
                   <widget class="QLabel" name="labelResizeMovies">
                    <property name="text">
                     <string comment="Dropdown Title Label">Resize Movies</string>
                    </property>
                   </widget>
                  </item>
-                 <item row="6" column="1">
+                 <item row="7" column="1">
                   <widget class="QComboBox" name="comboBoxResizeMovies"/>
                  </item>
-                 <item row="5" column="0" colspan="2">
+                 <item row="6" column="0" colspan="2">
                   <widget class="QComboBox" name="comboBoxVariableRefresh">
                    <property name="toolTip">
                     <string comment="Tooltip">For FreeSync / G-Sync monitors: each frame is shown as soon as it is ready. Auto asks the desktop (GNOME tells; elsewhere choose On if your monitor runs it).</string>
                    </property>
                   </widget>
                  </item>
-                 <item row="7" column="0" colspan="2">
+                 <item row="8" column="0" colspan="2">
                   <widget class="QCheckBox" name="checkBoxSmoothenVideo">
                    <property name="text">
                     <string comment="Checkbox Toggle">Smoothen edges</string>
                    </property>
                   </widget>
                  </item>
-                 <item row="3" column="0" colspan="2">
+                 <item row="4" column="0" colspan="2">
                   <widget class="QCheckBox" name="checkBoxAutoDetermineMaxFps">
                    <property name="text">
                     <string comment="Checkbox Toggle">Automatically determine max. FPS</string>
                    </property>
                   </widget>
                  </item>
-                 <item row="0" column="0">
+                 <item row="1" column="0">
                   <widget class="QLabel" name="labelRenderer">
                    <property name="text">
                     <string comment="Dropdown Title Label">Rendering Backend</string>
                    </property>
                   </widget>
                  </item>
-                 <item row="0" column="1">
+                 <item row="1" column="1">
                   <widget class="QComboBox" name="comboBoxRenderer"/>
                  </item>
-                 <item row="4" column="0" colspan="2">
+                 <item row="5" column="0" colspan="2">
                   <widget class="QCheckBox" name="checkBoxVSync">
                    <property name="toolTip">
                     <string comment="Tooltip">Lock the frame rate to the monitor to remove tearing. Off uncaps the present rate.</string>
@@ -729,6 +729,16 @@ Note: This is not a percentage</string>
                     <string comment="Checkbox Toggle">Enable VSync</string>
                    </property>
                   </widget>
+                 </item>
+                 <item row="0" column="0">
+                  <widget class="QLabel" name="labelDisplayModeNew">
+                   <property name="text">
+                    <string comment="Dropdown Title Label">Display mode</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="0" column="1">
+                  <widget class="QComboBox" name="comboBoxDisplayModeNew"/>
                  </item>
                 </layout>
                </widget>

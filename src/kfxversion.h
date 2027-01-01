@@ -40,11 +40,15 @@ public:
 
     static const QMap<QString, QString> versionFunctionaltyMap;
     static bool hasFunctionality(QString functionalityString);
+    // The same for another engine version than the loaded one, e.g. the one an update has just installed
+    static bool hasFunctionality(QString functionalityString, const QString &version);
 
     static VersionInfo currentVersion;
 
     static QString getVersionString(const QFile& binary);
     static QString getVersionStringFromAppDir();
+    // version.txt next to the launcher only (empty without one), with no guess from the binaries
+    static QString getVersionStringFromVersionTxt();
     static VersionInfo getVersionFromString(QString versionString);
 
     static bool loadCurrentVersion();

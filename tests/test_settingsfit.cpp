@@ -53,7 +53,7 @@ struct Run {
     int screenWidth;
     int screenHeight;
     const char *who;
-    const char *engine = "1.4.0.6206 alpha"; // a current engine shows every setting gated on the version
+    const char *engine = "1.4.0.6360 alpha"; // a current engine shows every setting gated on the version
 };
 // The screen sizes are what the window sees: a 1080p monitor, and a 1366x768 laptop at 125%.
 const Run RUNS[] = {
@@ -65,6 +65,9 @@ const Run RUNS[] = {
     {"Adwaita Sans", 11, 960, 540, "GNOME, 1080p monitor at the launcher's 200%"},
     {"Adwaita Sans", 14, 1024, 576, "GNOME Large Text, 1280x720 at 125%"},
     {"Adwaita Sans", 11, 1920, 1080, "GNOME, the 1.4.0.6103 engine (other rows shown and hidden)", "1.4.0.6103"},
+    // The stable engine before DISPLAY_MODE: a display mode per view, and the menu, movie and failsafe sizes
+    {"Adwaita Sans", 11, 1920, 1080, "GNOME, the stable 1.4.0.6332 engine (INGAME_RES and FRONTEND_RES)", "1.4.0.6332"},
+    {"Adwaita Sans", 14, 1024, 576, "GNOME Large Text, 1280x720 at 125%, the stable 1.4.0.6332 engine", "1.4.0.6332"},
 };
 
 int g_cuts = 0;

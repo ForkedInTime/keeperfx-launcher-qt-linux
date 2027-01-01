@@ -54,6 +54,7 @@ const QMap<QString, QString> KfxVersion::versionFunctionaltyMap = {
     // -vidsmooth does nothing from the 2026-11-05 upstream sync on (6151): the engine only
     // logs that the parameter no longer works, so "Smoothen edges" is hidden there.
     {"vidsmooth_ignored", "1.4.0.6151"},
+    {"new_display_mode", "1.4.0.6360"},        // DISPLAY_MODE + RESOLUTION, 2026-12-28 sync
     {"matchmaking_server", "1.4.0.5339"},
     {"multiplayer_port", "1.4.0.5350"},
 
@@ -151,13 +152,9 @@ QString KfxVersion::getVersionStringFromAppDir()
     // Windows PE ProductVersion, and a "keeperfx.exe" here may just be a symlink to
     // the native binary (created so Unearth's "Save & Play" can find the game),
     // which LIEF cannot parse. Reading version.txt first avoids that trap.
-    QFile verFile(appDir + "/version.txt");
-    if (verFile.exists() && verFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QString v = QString::fromUtf8(verFile.readAll()).trimmed();
-        verFile.close();
-        if (v.isEmpty() == false) {
-            return v;
-        }
+    const QString v = getVersionStringFromVersionTxt();
+    if (v.isEmpty() == false) {
+        return v;
     }
 
     // Native binary present but no version.txt: assume the current alpha line.
@@ -167,6 +164,15 @@ QString KfxVersion::getVersionStringFromAppDir()
 
     // Otherwise (real Windows build): read the PE ProductVersion from keeperfx.exe.
     return KfxVersion::getVersionString(QFile(appDir + "/keeperfx.exe"));
+}
+
+QString KfxVersion::getVersionStringFromVersionTxt()
+{
+    QFile verFile(QCoreApplication::applicationDirPath() + "/version.txt");
+    if (verFile.exists() && verFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return QString::fromUtf8(verFile.readAll()).trimmed();
+    }
+    return QString();
 }
 
 KfxVersion::VersionInfo KfxVersion::getVersionFromString(QString versionString)
@@ -427,8 +433,13 @@ std::optional<QMap<QString, QString>> KfxVersion::getGameFileMap(KfxVersion::Rel
 
 bool KfxVersion::hasFunctionality(QString functionalityString)
 {
+    return hasFunctionality(functionalityString, currentVersion.version);
+}
+
+bool KfxVersion::hasFunctionality(QString functionalityString, const QString &version)
+{
     // Get version parts
-    QStringList version1Parts = currentVersion.version.split(".");
+    QStringList version1Parts = version.split(".");
     QStringList version2Parts = versionFunctionaltyMap.value(functionalityString).split(".");
 
     // Normalize version parts to equal sizes
