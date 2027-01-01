@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 21:16-0800\n"
+"POT-Creation-Date: 2026-12-31 11:00-0800\n"
 "PO-Revision-Date: 2026-10-06 21:20+0200\n"
 "Last-Translator: Yani <yani@keeperfx.net>\n"
 "Language-Team: Dutch <http://translate.keeperfx.net/projects/keeperfx/"
@@ -285,7 +285,7 @@ msgstr ""
 
 msgctxt "CrashDialog|Checkbox"
 msgid "Include a replay of the game up to the crash"
-msgstr ""
+msgstr "Replay van het spel tot aan de crash bijvoegen"
 
 msgctxt "CrashDialog|Button"
 msgid "Close"
@@ -305,7 +305,7 @@ msgstr "Geen"
 
 msgctxt "CrashDialog|Checkbox"
 msgid "No replay was being recorded"
-msgstr ""
+msgstr "Er werd geen replay opgenomen"
 
 msgctxt "CrashDialog|Checkbox"
 msgid "The replay could not be included"
@@ -2299,6 +2299,10 @@ msgid "Match desktop"
 msgstr "Automatisch"
 
 msgctxt "SettingsDialog|Resolution Dropdown"
+msgid "None"
+msgstr ""
+
+msgctxt "SettingsDialog|Resolution Dropdown"
 msgid "Custom..."
 msgstr "Anders..."
 
@@ -2309,6 +2313,14 @@ msgstr "Volledig scherm"
 msgctxt "SettingsDialog|Display Mode Dropdown"
 msgid "Windowed"
 msgstr "Venster"
+
+msgctxt "SettingsDialog|Display Mode Dropdown"
+msgid "Borderless"
+msgstr "Randloos"
+
+msgctxt "SettingsDialog|Display Mode Dropdown"
+msgid "One window across every monitor"
+msgstr "Eén venster over alle beeldschermen"
 
 msgctxt "SettingsDialog|Atmosphere Frequency Dropdown"
 msgid "Low"

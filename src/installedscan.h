@@ -323,7 +323,16 @@ inline QVector<InstalledEntry> scanInstalled(const QString &gameRoot)
             continue;
         }
         InstalledEntry e;
-        e.kind = "Map";
+        // Files only inside campgns/ are a Workshop copy's additions to a campaign (a
+        // copy of Ancient Keeper or Heroes' Journey): listed as the campaign it is.
+        bool inCampaigns = true;
+        for (const QString &rel : std::as_const(own)) {
+            if (!rel.startsWith(QStringLiteral("campgns/"), Qt::CaseInsensitive)) {
+                inCampaigns = false;
+                break;
+            }
+        }
+        e.kind = inCampaigns ? "Campaign" : "Map";
         e.stock = false;
         e.name = rec.name;
         e.relPaths = own;

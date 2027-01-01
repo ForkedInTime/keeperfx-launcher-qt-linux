@@ -31,7 +31,7 @@ into a conflict. A cherry-pick that touches one of the removed files conflicts o
 
 ## Features added on top
 
-The fork has grown well past the porting patches: 165 commits on top of the team's `master`, 146 of them this
+The fork has grown well past the porting patches: 176 commits on top of the team's `master`, 157 of them this
 fork's and 19 the team's own work taken early by cherry-pick, authors kept (count them with
 `git log --oneline --no-merges upstream/master..master`, `upstream` being dkfans/keeperfx-launcher-qt).
 Everything below is ours, not upstream's:
@@ -55,7 +55,8 @@ Everything below is ours, not upstream's:
   never do. Inside a campaign the game ships, an install records only the files it added (a Workshop copy of
   Ancient Keeper adds some 30 speech files), so Uninstall takes those and never the shipped campaign's own;
   a record an earlier launcher wrote cannot tell the two apart, and leaves all of it to the shipped
-  campaign, as does one made before a campaign joined the list of those the game ships.
+  campaign, as does one made before a campaign joined the list of those the game ships. Such a copy is
+  listed as a Campaign from the Workshop, not a Map.
 - **Mod Manager** (`modmanager*.cpp`) — list mods, enable/disable them, persist `mods/load_order.cfg`.
 - **Universal installer** (`addoninstaller.cpp`) — one code path that installs mods, campaigns, map packs and
   loose maps from a `.7z`/`.zip`/`.rar`, detecting the format from the file rather than its name and
@@ -95,7 +96,8 @@ Everything below is ours, not upstream's:
   ask for (the update button, the version label) always asks, and lets you open a new terminal if you closed
   the first one. With no AUR helper or no terminal it knows
   (konsole, GNOME Console, Ptyxis, GNOME Terminal, Xfce Terminal, kitty, Alacritty, foot, WezTerm, Ghostty,
-  xterm, or whatever `$TERMINAL` and `xdg-terminal-exec` name), it says what to run instead.
+  xterm, or whatever `$TERMINAL` and `xdg-terminal-exec` name), it says what to run instead, once per version:
+  closing that box counts as *Not now*.
 - **Crash reports come to us, and nothing is sent anywhere** (`crashdialog.cpp`, `crashcontext.cpp`) — the
   team's dialog uploads the report (description, contact details, `keeperfx.cfg`, `keeperfx.log`, a save, and
   since their #69 the game's exit code, the replay of the crashed game and a crash dump) to keeperfx.net. This
@@ -130,6 +132,19 @@ Everything below is ours, not upstream's:
   opening wide and tall enough for every tab where the screen allows. `tests/test_settingsfit.cpp` opens
   the real window in all 14 languages at GNOME's, KDE's and Xfce's fonts and at GNOME Large Text, and finds
   nothing cut off.
+- **Display settings for the engine with `DISPLAY_MODE`** (`displaymode.h`, `settings.cpp`,
+  `settingsdialog.cpp`) — from engine 1.4.0.6360, `keeperfx.cfg` has `DISPLAY_MODE` (windowed, borderless,
+  fullscreen, or one window across every monitor) and `RESOLUTION` in place of `INGAME_RES` and
+  `FRONTEND_RES`, and the release's defaults have both. A player's `INGAME_RES` is written into the new
+  keys first, the way the engine reads it, so a windowed player does not come back borderless; also after
+  an update from inside an older launcher, which copies the defaults in beside it, and without a
+  `_keeperfx.cfg` (the AUR package has none). `INGAME_RES=DESKTOP_FULL` stays real fullscreen. Going back
+  to the stable engine writes them back as the `INGAME_RES` it reads the same way. On the new engine the
+  Graphics tab has one **Display mode** and up to three sizes (the menus and movies share the game's
+  window); on the stable engine it is as before, and Save keeps a resolution line its rows cannot show
+  (`ALL`, a fourth entry, a word written by hand) unless you pick in its row. Follows the team's launcher
+  (c1cac7b, e28a9c5), reading the engine's version from the game's folder each time and each word the way
+  the engine's own parser does; `tests/test_displaymode.cpp` and `tests/test_settingssave.cpp` check it.
 - **Single-instance lock** (`main.cpp`) — one launcher at a time; `--allow-multiple` overrides it.
 - **UI scale** — scale the whole launcher from 100% up to 200% (110 / 125 / 150 / 200) for readability.
 - **Camera settings that survive Save** (`settingsdialog.cpp`) — *Zoom to cursor* and *Rotate around cursor*

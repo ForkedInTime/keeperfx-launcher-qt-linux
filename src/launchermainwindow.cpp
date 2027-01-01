@@ -1638,8 +1638,14 @@ void LauncherMainWindow::offerPackagedUpdate(const QString &installedVersion, co
     // Without an AUR helper or a terminal to run it in, say what to run instead.
     if (terminal.has_value() == false) {
         qInfo() << "No AUR helper (yay, paru) or no terminal to run it in; telling the player";
-        QMessageBox::information(this, tr("KeeperFX Update", "MessageBox Title"),
-                                 available + "\n\n" + packagedHowToUpdateText());
+        const QMessageBox::StandardButton seen = QMessageBox::information(
+            this, tr("KeeperFX Update", "MessageBox Title"), available + "\n\n" + packagedHowToUpdateText());
+        // Said once: the automatic check, at every start by default, is then quiet about
+        // this version as after "Not now". A newer version, or a check the player asks
+        // for, says it again. A box that closed with the launcher has not been read.
+        if (seen == QMessageBox::Ok) {
+            Settings::setLauncherSetting("PACKAGED_UPDATE_DECLINED", latestVersion);
+        }
         return;
     }
 

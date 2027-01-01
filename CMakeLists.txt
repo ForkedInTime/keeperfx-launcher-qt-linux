@@ -219,3 +219,25 @@ target_link_libraries(test_settingsfit PRIVATE
     LIEF::LIEF
     bit7z
 )
+
+# The Settings window's display settings: what it shows and what Save writes to keeperfx.cfg on the
+# stable engine and on the one with DISPLAY_MODE. Built like test_settingsfit, not by default:
+#   cmake --build build --target test_settingssave && build/test_settingssave
+qt_add_executable(test_settingssave
+    tests/test_settingssave.cpp
+    ${SETTINGS_FIT_SOURCES}
+    ${UI_FILES}
+    resources.qrc
+)
+set_target_properties(test_settingssave PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_include_directories(test_settingssave PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_settingssave PRIVATE
+    Qt6::Core
+    Qt6::Widgets
+    Qt6::Network
+    Qt6::Gui
+    Qt6::Concurrent
+    ZLIB::ZLIB
+    LIEF::LIEF
+    bit7z
+)
